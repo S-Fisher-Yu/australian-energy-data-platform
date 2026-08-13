@@ -138,8 +138,32 @@ def test_public_readme_is_complete_bilingual_and_neutral() -> None:
         "## 项目背景",
     ):
         assert readme.index(heading) > chinese_anchor
-    assert "portfolio-focused reconstruction" in readme
-    assert "以作品集呈现为目标的重新构建与方法扩展" in readme
+    assert "This portfolio repository reconstructs and extends" in readme
+    assert "本作品集仓库基于早期协作完成的学术项目进行重建" in readme
+
+    for phrase in (
+        "bounded MQTT streaming",
+        "materializes seven allowlisted analytical layers",
+        "Interactive monitoring",
+        "具有有限边界",
+        "物化七个白名单分析层",
+        "受限能源流式处理",
+        "所有有限测试通过",
+        "私人增强快照",
+        "有限测试套件",
+        "协作型学术项目",
+    ):
+        assert phrase not in readme
+
+    for phrase in (
+        "seven named analytical tables",
+        "message and round limits",
+        "interactive facility map",
+        "七张明确允许写入的分析表",
+        "消息数量和重放轮数上限",
+        "交互式设施地图",
+    ):
+        assert phrase in readme
 
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
