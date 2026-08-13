@@ -1,0 +1,50 @@
+{
+  "version": "fixture",
+  "success": true,
+  "data": [
+    {
+      "network_code": "NEM",
+      "metric": "price",
+      "unit": "$/MWh",
+      "interval": "5m",
+      "results": [
+        {
+          "columns": {"network_region": "NSW1"},
+          "data": [
+            ["2026-05-01T00:00:00+10:00", 50.0],
+            ["2026-05-01T00:05:00+10:00", 55.0]
+          ]
+        },
+        {
+          "columns": {"region": "VIC1"},
+          "data": [
+            ["2026-05-01T00:00:00+10:00", 40.0],
+            ["2026-05-01T00:05:00+10:00", 45.0]
+          ]
+        }
+      ]
+    },
+    {
+      "network_code": "NEM",
+      "metric": "demand",
+      "unit": "MW",
+      "interval": "5m",
+      "results": [
+        {
+          "columns": {"network_region": "NSW1"},
+          "data": [
+            ["2026-05-01T00:00:00+10:00", 7000.0],
+            ["2026-05-01T00:05:00+10:00", 7100.0]
+          ]
+        },
+        {
+          "columns": {"network_region_code": "VIC1"},
+          "data": [
+            ["2026-05-01T00:00:00+10:00", 5000.0],
+            ["2026-05-01T00:05:00+10:00", 5100.0]
+          ]
+        }
+      ]
+    }
+  ]
+}

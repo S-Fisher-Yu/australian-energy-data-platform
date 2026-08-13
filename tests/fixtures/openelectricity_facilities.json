@@ -1,0 +1,98 @@
+{
+  "version": "fixture",
+  "success": true,
+  "total_records": 4,
+  "data": [
+    {
+      "code": "FAC1",
+      "code_display": "FAC1",
+      "name": "Fixture Gas and Solar",
+      "network_id": "NEM",
+      "network_region": "NSW1",
+      "description": "Synthetic test facility",
+      "location": {"lat": -33.8, "lng": 151.2},
+      "units": [
+        {
+          "code": "U1",
+          "code_display": "U1",
+          "fueltech_id": "gas_ccgt",
+          "status_id": "operating",
+          "capacity_registered": 10.0,
+          "capacity_maximum": 12.0,
+          "capacity_storage": null,
+          "dispatch_type": "GENERATOR"
+        },
+        {
+          "code": "U2",
+          "code_display": "U2",
+          "fueltech_id": "solar_utility",
+          "status_id": "operating",
+          "capacity_registered": 5.0,
+          "capacity_maximum": 5.0,
+          "capacity_storage": null,
+          "dispatch_type": "GENERATOR"
+        }
+      ]
+    },
+    {
+      "code": "FAC2",
+      "code_display": "FAC2",
+      "name": "Fixture Wind",
+      "network_id": "NEM",
+      "network_region": "VIC1",
+      "location": {"lat": -37.8, "lng": 145.0},
+      "units": [
+        {
+          "code": "U3",
+          "code_display": "U3",
+          "fueltech_id": "wind",
+          "status_id": "operating",
+          "capacity_registered": null,
+          "capacity_maximum": 8.0,
+          "capacity_storage": null,
+          "dispatch_type": "GENERATOR"
+        }
+      ]
+    },
+    {
+      "code": "FAC3",
+      "code_display": "FAC3",
+      "name": "Missing Location",
+      "network_id": "NEM",
+      "network_region": "NSW1",
+      "location": null,
+      "units": [
+        {
+          "code": "U4",
+          "code_display": "U4",
+          "fueltech_id": "hydro",
+          "status_id": "operating",
+          "capacity_registered": 2.0,
+          "capacity_maximum": 2.0,
+          "capacity_storage": null,
+          "dispatch_type": "GENERATOR"
+        }
+      ]
+    },
+    {
+      "code": "FAC4",
+      "code_display": "FAC4",
+      "name": "Retired Fixture",
+      "network_id": "NEM",
+      "network_region": "QLD1",
+      "location": {"lat": -27.5, "lng": 153.0},
+      "units": [
+        {
+          "code": "U5",
+          "code_display": "U5",
+          "fueltech_id": "coal_black",
+          "status_id": "retired",
+          "capacity_registered": 50.0,
+          "capacity_maximum": 50.0,
+          "capacity_storage": null,
+          "dispatch_type": "GENERATOR"
+        }
+      ]
+    }
+  ]
+}
