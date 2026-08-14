@@ -90,6 +90,19 @@ def h2_section(text: str, heading: str) -> str:
     return text[start:] if following == -1 else text[start:following]
 
 
+def h3_section(text: str, heading: str) -> str:
+    start = text.index(f"### {heading}")
+    following = text.find("\n### ", start + 1)
+    return text[start:] if following == -1 else text[start:following]
+
+
+def numbered_path_section(text: str, label: str) -> str:
+    match = re.search(rf"^### {re.escape(label)}[^\n]*$", text, flags=re.MULTILINE)
+    assert match is not None
+    following = text.find("\n### ", match.end())
+    return text[match.start() :] if following == -1 else text[match.start() : following]
+
+
 def assert_exact_h3_headings(text: str, headings: tuple[str, ...]) -> None:
     observed = tuple(re.findall(r"^### [^#].*$", text, flags=re.MULTILINE))
     assert observed == headings
@@ -338,7 +351,7 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
             "[OpenElectricity API v4](https://docs.openelectricity.org.au/api-reference/overview/)",
             "Five-minute facility power and emissions plus regional price and demand; materialized in streaming Notebook 04.",
             "Reacquirable through provider access with a locally configured API key; responses are not committed.",
-            "Changes with the operating roster and request window.",
+            "The visible operating roster can change; the workflow request window remains fixed at `[2026-05-01, 2026-05-08)`.",
         ),
         (
             "[OpenStreetMap](https://www.openstreetmap.org/copyright)",
@@ -370,7 +383,7 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
             "[OpenElectricity API v4](https://docs.openelectricity.org.au/api-reference/overview/)",
             "提供五分钟频率的设施功率、排放及区域价格与需求；由流处理 Notebook 04 物化。",
             "配置本地 API Key 后可通过供应方访问；API 响应不提交到仓库。",
-            "会随在运设施名单和请求时间窗变化。",
+            "可见的在运设施名单会变化；流程请求窗口固定为 `[2026-05-01, 2026-05-08)`。",
         ),
         (
             "[OpenStreetMap](https://www.openstreetmap.org/copyright)",
@@ -407,33 +420,96 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     assert "4,913 行记录均具有非空几何对象" in chinese_key_results
 
 
-def test_readme_documents_the_bounded_windows_reproduction_contract() -> None:
+def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> None:
     project_root = Path(__file__).resolve().parents[1]
     readme = (project_root / "README.md").read_text(encoding="utf-8")
-    required = (
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english_use = h2_section(
+        readme[english_anchor:chinese_anchor], "Use, Reproduce, and Verify"
+    )
+    chinese_use = h2_section(readme[chinese_anchor:], "使用、复现与验证")
+    english_setup = h3_section(english_use, "From Zero on Windows")
+    chinese_setup = h3_section(chinese_use, "Windows 从零准备")
+    for value in (
+        "git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git",
+        "Set-Location australian-energy-data-platform",
         r"python -m venv .venv",
         r'.\.venv\Scripts\python.exe -m pip install -e ".[dev]"',
         r"Copy-Item .env.example .env",
-        r".\.venv\Scripts\python.exe -m pytest -q",
-        r".\.venv\Scripts\python.exe scripts\create_project_database.py",
-        "01_abs_business_data.ipynb",
-        "02_emissions_and_power_stations.ipynb",
-        "03_spatial_energy_warehouse.ipynb",
-        "04_openelectricity_stream.ipynb",
-        "05_interactive_energy_dashboard.ipynb",
-        "ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT",
-        "ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL",
-        "ENERGY_PLATFORM_RUN_MQTT_SMOKE",
-        "ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER",
-        "ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY",
-        r".\.venv\Scripts\python.exe scripts\run_validation.py",
+    ):
+        assert value in english_setup
+        assert value in chinese_setup
+    english_paths = {
+        2: numbered_path_section(english_use, "Path 2"),
+        3: numbered_path_section(english_use, "Path 3"),
+        4: numbered_path_section(english_use, "Path 4"),
+    }
+    chinese_paths = {
+        2: numbered_path_section(chinese_use, "路径 2"),
+        3: numbered_path_section(chinese_use, "路径 3"),
+        4: numbered_path_section(chinese_use, "路径 4"),
+    }
+    assert english_paths[3].startswith(
+        "### Path 3 — Public-Source and Bounded Streaming Workflow"
     )
-    for value in required:
-        assert value in readme
-    assert "australian_energy_portfolio" in readme
-    assert "energy_core" in readme
-    assert "NGER_FINAL.csv" in readme
-    assert "PS_FINAL.csv" in readme
+    assert chinese_paths[3].startswith("### 路径 3：公开源与有限流处理流程")
+
+    commands = {
+        2: (
+            r".\.venv\Scripts\python.exe -m pytest -q",
+            r".\.venv\Scripts\python.exe scripts\run_validation.py",
+        ),
+        3: (
+            "01_abs_business_data.ipynb",
+            "04_openelectricity_stream.ipynb",
+            "ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL",
+            "ENERGY_PLATFORM_RUN_MQTT_SMOKE",
+            "ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY",
+        ),
+        4: (
+            r".\.venv\Scripts\python.exe scripts\create_project_database.py",
+            "NGER_FINAL.csv",
+            "PS_FINAL.csv",
+            "02_emissions_and_power_stations.ipynb",
+            "03_spatial_energy_warehouse.ipynb",
+            "ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT",
+            "05_interactive_energy_dashboard.ipynb",
+            "ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER",
+        ),
+    }
+    english_labels = (
+        "Purpose:",
+        "Runs:",
+        "Cost or side effect:",
+        "Output:",
+        "Success check:",
+        "Supports:",
+    )
+    chinese_labels = (
+        "用途：",
+        "实际执行：",
+        "成本或副作用：",
+        "输出：",
+        "成功检查：",
+        "支持的结论：",
+    )
+    for path_number, required in commands.items():
+        for value in required:
+            assert value in english_paths[path_number]
+            assert value in chinese_paths[path_number]
+        for label in english_labels:
+            assert label in english_paths[path_number]
+        for label in chinese_labels:
+            assert label in chinese_paths[path_number]
+
+    for forbidden in (
+        "05_interactive_energy_dashboard.ipynb",
+        "ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER",
+        "facility_metadata_mv",
+    ):
+        assert forbidden not in english_paths[3]
+        assert forbidden not in chinese_paths[3]
 
 
 def test_readme_relative_file_links_exist() -> None:
@@ -444,51 +520,60 @@ def test_readme_relative_file_links_exist() -> None:
     assert missing == []
 
 
-def test_readme_separates_four_reproduction_paths_and_explains_commands() -> None:
+def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english_use = h2_section(
+        readme[english_anchor:chinese_anchor], "Use, Reproduce, and Verify"
+    )
+    chinese_use = h2_section(readme[chinese_anchor:], "使用、复现与验证")
+    english_path3 = numbered_path_section(english_use, "Path 3")
+    english_path4 = numbered_path_section(english_use, "Path 4")
+    chinese_path3 = numbered_path_section(chinese_use, "路径 3")
+    chinese_path4 = numbered_path_section(chinese_use, "路径 4")
+
+    assert "public clone cannot reproduce the private historical snapshots" in english_use
+    assert "仅下载公开仓库无法复现未公开的历史快照" in chinese_use
+    assert "provider's currently visible `operating` roster" in english_path3
+    assert "fixed historical window `[2026-05-01, 2026-05-08)`" in english_path3
+    assert "供应方当前可见的 `operating` 名单" in chinese_path3
+    assert "固定历史时间窗 `[2026-05-01, 2026-05-08)`" in chinese_path3
+    assert "Path 3 stops after the bounded Notebook 04 publisher smoke" in english_path3
+    assert "路径 3 到有限 Notebook 04 发布端冒烟即结束" in chinese_path3
+
+    english_prerequisite = (
+        "complete Notebook 03 in Path 4, or already have a locally verified "
+        "874-row `facility_metadata_mv`"
+    )
+    chinese_prerequisite = (
+        "完成路径 4 的 Notebook 03，或本地已经有经过验证的 874 行 "
+        "`facility_metadata_mv`"
+    )
+    assert english_prerequisite in english_path4
+    assert chinese_prerequisite in chinese_path4
+    assert english_path4.index(english_prerequisite) < english_path4.index(
+        "05_interactive_energy_dashboard.ipynb"
+    )
+    assert chinese_path4.index(chinese_prerequisite) < chinese_path4.index(
+        "05_interactive_energy_dashboard.ipynb"
+    )
+
+
+def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> None:
     project_root = Path(__file__).resolve().parents[1]
     readme = (project_root / "README.md").read_text(encoding="utf-8")
     english_anchor = readme.index('<a id="english"></a>')
     chinese_anchor = readme.index('<a id="中文"></a>')
     english = readme[english_anchor:chinese_anchor]
     chinese = readme[chinese_anchor:]
-
-    for phrase in (
-        "Review committed evidence",
-        "Safe local validation",
-        "Current public-data workflow",
-        "Strict historical baseline",
-        "git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git",
-        "Set-Location australian-energy-data-platform",
-        "Purpose:",
-        "Runs:",
-        "Cost or side effect:",
-        "Output:",
-        "Success check:",
-        "Supports:",
-    ):
-        assert phrase in english
-
-    for phrase in (
-        "查看已提交证据",
-        "安全本地验证",
-        "当前公开数据流程",
-        "严格历史基线",
-        "用途：",
-        "实际执行：",
-        "成本或副作用：",
-        "输出：",
-        "成功检查：",
-        "支持的结论：",
-    ):
-        assert phrase in chinese
-
-    assert "public clone cannot reproduce the private historical snapshots" in english
-    assert "仅下载公开仓库无法复现未公开的历史快照" in chinese
-
-
-def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> None:
-    project_root = Path(__file__).resolve().parents[1]
-    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_map = h3_section(
+        h2_section(english, "Use, Reproduce, and Verify"), "Repository Map"
+    )
+    chinese_map = h3_section(h2_section(chinese, "使用、复现与验证"), "仓库导览")
+    english_docs = h2_section(english, "Further Documentation")
+    chinese_docs = h2_section(chinese, "扩展文档")
 
     for target in (
         "src/australian_energy/",
@@ -500,7 +585,8 @@ def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> N
         "docs/",
         "data/",
     ):
-        assert f"]({target})" in readme
+        assert f"]({target})" in english_map
+        assert f"]({target})" in chinese_map
 
     for target in (
         "docs/architecture.md",
@@ -509,7 +595,8 @@ def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> N
         "docs/reconstruction_log.md",
         "data/README.md",
     ):
-        assert f"]({target})" in readme
+        assert f"]({target})" in english_docs
+        assert f"]({target})" in chinese_docs
 
     assert "private_guides" not in readme
     assert "interview" not in readme.lower()
