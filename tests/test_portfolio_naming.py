@@ -95,6 +95,20 @@ def assert_exact_h3_headings(text: str, headings: tuple[str, ...]) -> None:
     assert observed == headings
 
 
+def markdown_data_rows(text: str) -> tuple[tuple[str, ...], ...]:
+    rows = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = tuple(cell.strip() for cell in line.strip("|").split("|"))
+        if cells[0] == "Source" or cells[0] == "数据源":
+            continue
+        if all(set(cell) <= {"-", ":"} for cell in cells):
+            continue
+        rows.append(cells)
+    return tuple(rows)
+
+
 def test_heading_contract_rejects_duplicate_and_extra_h2_headings() -> None:
     approved = ("## One", "## Two")
 
@@ -293,17 +307,80 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     chinese_anchor = readme.index('<a id="中文"></a>')
     english = readme[english_anchor:chinese_anchor]
     chinese = readme[chinese_anchor:]
+    english_scope = h2_section(english, "Project Scope and Data")
+    english_design = h2_section(english, "Platform Design and Implementation")
+    english_outcomes = h2_section(english, "Outcomes and Interpretation")
+    chinese_scope = h2_section(chinese, "项目范围与数据")
+    chinese_design = h2_section(chinese, "平台设计与实现")
+    chinese_outcomes = h2_section(chinese, "成果与解释")
+    chinese_key_results = h2_section(chinese, "核心成果")
 
-    for source in ("ABS Data by Region", "NGER publications", "power-station and geospatial inputs", "OpenElectricity API v4"):
-        assert source in english
-    for source in ("ABS Data by Region", "NGER 发布数据", "电站与地理空间输入", "OpenElectricity API v4"):
-        assert source in chinese
+    assert markdown_data_rows(english_scope) == (
+        (
+            "[ABS Data by Region 2011–24](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24)",
+            "Business, employment, building, and regional context; cleaned in batch Notebook 01.",
+            "Publicly reacquirable from the official workbook.",
+            "Changes by release and possible source revision.",
+        ),
+        (
+            "[CER NGER publications](https://cer.gov.au/markets/reports-and-data)",
+            "Facility production, energy use, and Scope 1/2 emissions; cleaned in batch Notebook 02.",
+            "Official pre-coordinate files are public. Local snapshot required for strict baseline because `NGER_FINAL.csv` includes retained coordinate augmentation.",
+            "Annual reporting releases and later corrections can change.",
+        ),
+        (
+            "[CER power-station and geospatial inputs](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data)",
+            "Station name, state, capacity, fuel, and coordinates; prepared in batch Notebook 02.",
+            "The official station list is public. Local snapshot required for strict baseline because `PS_FINAL.csv` and the original coordinate cache are not public.",
+            "Station registers and fresh geocoding results can change.",
+        ),
+        (
+            "[OpenElectricity API v4](https://docs.openelectricity.org.au/api-reference/overview/)",
+            "Five-minute facility power and emissions plus regional price and demand; materialized in streaming Notebook 04.",
+            "Reacquirable through provider access with a locally configured API key; responses are not committed.",
+            "Changes with the operating roster and request window.",
+        ),
+        (
+            "[OpenStreetMap](https://www.openstreetmap.org/copyright)",
+            "Base-map tiles used by the Notebook 05 facility map.",
+            "Publicly reacquirable under the provider's usage and attribution terms.",
+            "Tile styling and availability can change independently of analytical data.",
+        ),
+    )
+    assert markdown_data_rows(chinese_scope) == (
+        (
+            "[ABS Data by Region 2011–24](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24)",
+            "为企业、就业、建筑和区域背景提供数据；由批处理 Notebook 01 清洗。",
+            "可从官方公开来源重新获取工作簿。",
+            "会随发布版本变化，也可能发生来源修订。",
+        ),
+        (
+            "[CER NGER 发布数据](https://cer.gov.au/markets/reports-and-data)",
+            "提供设施生产、能源使用以及 Scope 1/2 排放；由批处理 Notebook 02 清洗。",
+            "官方未附加坐标的文件可公开获取；由于 `NGER_FINAL.csv` 包含保留的坐标增强结果，严格基线需要本地快照。",
+            "年度报告和后续修订可能改变内容。",
+        ),
+        (
+            "[CER 电站与地理空间输入](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data)",
+            "提供电站名称、州、容量、燃料和坐标；由批处理 Notebook 02 准备。",
+            "官方电站清单可公开获取；由于 `PS_FINAL.csv` 和原坐标缓存不公开，严格基线需要本地快照。",
+            "电站清单和重新地理编码的结果都可能变化。",
+        ),
+        (
+            "[OpenElectricity API v4](https://docs.openelectricity.org.au/api-reference/overview/)",
+            "提供五分钟频率的设施功率、排放及区域价格与需求；由流处理 Notebook 04 物化。",
+            "配置本地 API Key 后可通过供应方访问；API 响应不提交到仓库。",
+            "会随在运设施名单和请求时间窗变化。",
+        ),
+        (
+            "[OpenStreetMap](https://www.openstreetmap.org/copyright)",
+            "为 Notebook 05 的设施地图提供底图瓦片。",
+            "遵守供应方使用和署名条款时可公开重新获取。",
+            "底图样式和可用性可能独立于分析数据发生变化。",
+        ),
+    )
 
     for phrase in (
-        "Publicly reacquirable",
-        "Local snapshot required for strict baseline",
-        "Changes by release",
-        "Changes with the operating roster and request window",
         "4,913 × 155",
         "4,913 / 4,913",
         "15 matched checkpoints",
@@ -312,12 +389,8 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
         "exactly three MQTT messages",
         "three active facility markers",
     ):
-        assert phrase in english
+        assert phrase in english_outcomes
     for phrase in (
-        "可从官方公开来源重新获取",
-        "严格基线需要本地快照",
-        "会随发布版本变化",
-        "会随在运设施名单和请求时间窗变化",
         "4,913 × 155",
         "4,913 / 4,913",
         "15 个一致检查点",
@@ -326,7 +399,12 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
         "固定三条 MQTT 消息",
         "三个活动设施标记",
     ):
-        assert phrase in chinese
+        assert phrase in chinese_outcomes
+
+    assert "source workbook headers and column names" in english_design
+    assert "submitted headers and columns" not in english_design
+    assert "规范源工作簿的表头和字段名称" in chinese_design
+    assert "4,913 行记录均具有非空几何对象" in chinese_key_results
 
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:

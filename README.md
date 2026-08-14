@@ -80,7 +80,7 @@ flowchart LR
 
 ### Batch Ingestion and Data Quality
 
-Notebook 01 uses `abs_pipeline` to discover the official ABS workbook, normalize submitted headers and columns, retain state codes 1–8, and preserve the distinct state/year and SA2/year grains. Notebook 02 uses `facility_pipeline` to validate and standardize NGER and power-station fields while keeping coordinate-augmented strict-baseline snapshots local.
+Notebook 01 uses `abs_pipeline` to discover the official ABS workbook, normalize source workbook headers and column names, retain state codes 1–8, and preserve the distinct state/year and SA2/year grains. Notebook 02 uses `facility_pipeline` to validate and standardize NGER and power-station fields while keeping coordinate-augmented strict-baseline snapshots local.
 
 Acquisition code validates responses before caching them, and transformation contracts check required columns, shapes, state normalization, years, and numeric fields. The public workflow can reacquire official pre-coordinate inputs; it does not claim that fresh geocoding reproduces the retained coordinates exactly.
 
@@ -310,7 +310,7 @@ The repository publishes no complete raw datasets, locally retained processed sn
 | 平台层 | 已验证结果 |
 | --- | --- |
 | 批处理 | 清洗 ABS、排放和电站数据，并用明确的数据形状与字段契约检查结果。 |
-| 空间数据仓库 | 已验证基线中形成 4,913 行分析表，所有记录均具有有效几何对象。 |
+| 空间数据仓库 | 已验证基线中的 4,913 行记录均具有非空几何对象。 |
 | 流式消息 | 有限冒烟路径固定发布并接收三条 MQTT 消息。 |
 | 交互地图 | 显示三个活动设施标记，并支持指标切换、筛选、市场数值和弹窗。 |
 | 验证 | 完整系统快照生成于 2026-08-10，记录 15 个一致检查点和 3 个已解释的数据源差异。 |
@@ -377,7 +377,7 @@ flowchart LR
 
 ### 批处理接入与数据质量
 
-Notebook 01 通过 `abs_pipeline` 定位官方 ABS 工作簿，规范原有表头和字段名称，保留州代码 1–8，并分别维持州-年份与 SA2-年份粒度。Notebook 02 通过 `facility_pipeline` 验证和标准化 NGER 与电站字段；附加坐标的严格基线快照只保留在本地。
+Notebook 01 通过 `abs_pipeline` 定位官方 ABS 工作簿，规范源工作簿的表头和字段名称，保留州代码 1–8，并分别维持州-年份与 SA2-年份粒度。Notebook 02 通过 `facility_pipeline` 验证和标准化 NGER 与电站字段；附加坐标的严格基线快照只保留在本地。
 
 数据获取逻辑只会缓存通过验证的响应，转换契约则检查必要字段、数据形状、州代码、年份和数值字段。公开流程可以重新取得官方未附加坐标的输入，但不会声称重新地理编码可以精确还原本地保留坐标。
 
