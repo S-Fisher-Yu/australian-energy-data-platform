@@ -36,6 +36,81 @@ def test_validation_stages_follow_the_approved_order() -> None:
     ]
 
 
+def test_test_stage_subprocess_uses_project_scoped_pytest_temp(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    calls: list[list[str]] = []
+
+    def run_tests(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="1 passed", stderr="")
+
+    monkeypatch.setattr(
+        validation,
+        "TEST_STAGE_SPECS",
+        (validation.TestStageSpec("configuration", "tests/test_config.py"),),
+    )
+    monkeypatch.setattr(validation.subprocess, "run", run_tests)
+
+    result = validation.run_test_stages(tmp_path)
+
+    expected_temp = tmp_path / "logs" / "validation_pytest" / "configuration"
+    assert calls == [
+        [
+            validation.sys.executable,
+            "-m",
+            "pytest",
+            "tests/test_config.py",
+            "-q",
+            f"--basetemp={expected_temp}",
+            "-p",
+            "no:cacheprovider",
+        ]
+    ]
+    assert result[0].command == (
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_config.py",
+        "-q",
+    )
+
+
+def test_full_suite_subprocess_uses_project_scoped_pytest_temp(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    calls: list[list[str]] = []
+
+    def run_tests(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="1 passed", stderr="")
+
+    monkeypatch.setattr(validation.subprocess, "run", run_tests)
+
+    result = validation.run_full_suite_stage(tmp_path)
+
+    expected_temp = (
+        tmp_path / "logs" / "validation_pytest" / "post_rebuild_full_suite"
+    )
+    assert calls == [
+        [
+            validation.sys.executable,
+            "-m",
+            "pytest",
+            "tests",
+            "-q",
+            f"--basetemp={expected_temp}",
+            "-p",
+            "no:cacheprovider",
+        ]
+    ]
+    assert result.command == ("python", "-m", "pytest", "tests", "-q")
+
+
 def test_validation_uses_the_portfolio_identity_and_notebook_paths() -> None:
     assert PROJECT_NAME == "Australian Energy Data Platform"
     assert NOTEBOOK_ORDER == (
@@ -111,6 +186,73 @@ def test_report_never_describes_a_blocked_check_as_passed(tmp_path) -> None:
     assert report_path.read_text(encoding="utf-8") == report
 
 
+def test_failed_validation_preserves_public_snapshot_and_writes_ignored_evidence(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    project_root = tmp_path / "project"
+    (project_root / "scripts").mkdir(parents=True)
+    docs_dir = project_root / "docs"
+    docs_dir.mkdir()
+    public_report = docs_dir / "validation_report.md"
+    public_summary = docs_dir / "validation_summary.json"
+    public_report.write_text("last successful report", encoding="utf-8")
+    public_summary.write_text('{"status": "last successful"}\n', encoding="utf-8")
+    failed_stage = StageResult(
+        name="configuration",
+        command=("python", "-m", "pytest"),
+        status="FAILED",
+        return_code=1,
+        duration_seconds=0.1,
+        detail="test failed",
+    )
+    completed_stage = StageResult(
+        name="post_rebuild_full_suite",
+        command=("python", "-m", "pytest", "tests", "-q"),
+        status="COMPLETED",
+        return_code=0,
+        duration_seconds=0.1,
+        detail="1 passed",
+    )
+
+    monkeypatch.setattr(
+        validation,
+        "__file__",
+        str(project_root / "scripts" / "run_validation.py"),
+    )
+    monkeypatch.setattr(
+        validation.Settings,
+        "from_env",
+        classmethod(lambda cls, path: object()),
+    )
+    monkeypatch.setattr(validation, "run_test_stages", lambda root: (failed_stage,))
+    monkeypatch.setattr(
+        validation, "run_full_suite_stage", lambda root: completed_stage
+    )
+    monkeypatch.setattr(
+        validation,
+        "collect_checkpoints",
+        lambda root, settings, **kwargs: (),
+    )
+
+    return_code = validation.main([])
+
+    assert return_code == 1
+    assert public_report.read_text(encoding="utf-8") == "last successful report"
+    assert public_summary.read_text(encoding="utf-8") == (
+        '{"status": "last successful"}\n'
+    )
+    failed_root = project_root / "logs" / "validation_failed"
+    runs = list(failed_root.iterdir())
+    assert len(runs) == 1
+    failed_payload = json.loads(
+        (runs[0] / "validation_summary.json").read_text(encoding="utf-8")
+    )
+    assert failed_payload["stages"][0]["status"] == "FAILED"
+    assert (runs[0] / "validation_report.md").is_file()
+
+
 def test_public_notebooks_do_not_embed_user_specific_paths() -> None:
     project_root = Path(__file__).resolve().parents[1]
     notebooks = sorted((project_root / "notebooks").glob("**/*.ipynb"))
@@ -134,6 +276,15 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
     captured_environment: dict[str, str] = {}
+    data_dir = tmp_path / "data" / "processed" / "batch"
+    data_dir.mkdir(parents=True)
+    for name in (
+        "NGER_FINAL.csv",
+        "PS_FINAL.csv",
+        "abs_table1_cleaned.csv",
+        "abs_table2_cleaned.csv",
+    ):
+        (data_dir / name).write_text("fixture", encoding="utf-8")
 
     def run_notebook(command, **kwargs):
         captured_environment.update(kwargs["env"])
@@ -159,6 +310,142 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     assert captured_environment["ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT"] == "1"
     assert results[0].status == "COMPLETED"
+
+
+def test_missing_spatial_inputs_do_not_drop_the_metadata_view(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
+    drops: list[object] = []
+
+    monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
+    monkeypatch.setattr(
+        validation,
+        "_drop_energy_core_facility_metadata_view_for_rebuild",
+        lambda settings: drops.append(settings),
+    )
+    monkeypatch.setattr(
+        validation.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stdout="", stderr="notebook should not run"
+        ),
+    )
+
+    results = validation.run_finite_notebooks(
+        tmp_path,
+        object(),
+        allow_project_table_replacement=True,
+        run_publisher_smoke=False,
+    )
+
+    assert drops == []
+    assert results[0].status == "FAILED"
+    assert "NGER_FINAL.csv" in results[0].note
+    assert "PS_FINAL.csv" in results[0].note
+
+
+def test_failed_spatial_notebook_restores_the_dropped_metadata_view(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
+    data_dir = tmp_path / "data" / "processed" / "batch"
+    data_dir.mkdir(parents=True)
+    for name in (
+        "NGER_FINAL.csv",
+        "PS_FINAL.csv",
+        "abs_table1_cleaned.csv",
+        "abs_table2_cleaned.csv",
+    ):
+        (data_dir / name).write_text("fixture", encoding="utf-8")
+    settings = object()
+    restored: list[tuple[Path, object]] = []
+
+    monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
+    monkeypatch.setattr(
+        validation,
+        "_drop_energy_core_facility_metadata_view_for_rebuild",
+        lambda configured: True,
+    )
+    monkeypatch.setattr(
+        validation,
+        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
+        lambda root, configured: restored.append((root, configured)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        validation.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stdout="", stderr="notebook failed"
+        ),
+    )
+
+    results = validation.run_finite_notebooks(
+        tmp_path,
+        settings,
+        allow_project_table_replacement=True,
+        run_publisher_smoke=False,
+    )
+
+    assert results[0].status == "FAILED"
+    assert results[0].note == "notebook failed"
+    assert restored == [(tmp_path, settings)]
+
+
+def test_failed_spatial_notebook_reports_metadata_view_recovery_failure(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
+    data_dir = tmp_path / "data" / "processed" / "batch"
+    data_dir.mkdir(parents=True)
+    for name in (
+        "NGER_FINAL.csv",
+        "PS_FINAL.csv",
+        "abs_table1_cleaned.csv",
+        "abs_table2_cleaned.csv",
+    ):
+        (data_dir / name).write_text("fixture", encoding="utf-8")
+
+    def fail_recovery(root, configured):
+        raise RuntimeError("recovery broke")
+
+    monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
+    monkeypatch.setattr(
+        validation,
+        "_drop_energy_core_facility_metadata_view_for_rebuild",
+        lambda configured: True,
+    )
+    monkeypatch.setattr(
+        validation,
+        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
+        fail_recovery,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        validation.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stdout="", stderr="notebook failed"
+        ),
+    )
+
+    result = validation.run_finite_notebooks(
+        tmp_path,
+        object(),
+        allow_project_table_replacement=True,
+        run_publisher_smoke=False,
+    )[0]
+
+    assert result.status == "FAILED"
+    assert "notebook failed" in result.note
+    assert "metadata view recovery failed (RuntimeError: recovery broke)" in result.note
 
 
 @pytest.mark.parametrize("existing", [True, False])

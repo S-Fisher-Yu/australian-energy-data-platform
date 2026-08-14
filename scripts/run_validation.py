@@ -21,6 +21,7 @@ from paho.mqtt import client as mqtt
 from sqlalchemy import text
 
 from australian_energy.batch.database import (
+    create_or_refresh_facility_metadata_view,
     energy_core_table_summary,
     connect_project_database,
     verify_project_connection,
@@ -67,6 +68,13 @@ NOTEBOOK_ORDER = (
     "notebooks/batch/03_spatial_energy_warehouse.ipynb",
     "notebooks/streaming/04_openelectricity_stream.ipynb",
     "notebooks/streaming/05_interactive_energy_dashboard.ipynb",
+)
+
+SPATIAL_NOTEBOOK_REQUIRED_INPUTS = (
+    "NGER_FINAL.csv",
+    "PS_FINAL.csv",
+    "abs_table1_cleaned.csv",
+    "abs_table2_cleaned.csv",
 )
 
 
@@ -155,6 +163,16 @@ def _last_nonempty_line(stdout: str, stderr: str) -> str:
     return lines[-1][:300] if lines else "No process output"
 
 
+def _pytest_runtime_arguments(project_root: Path, stage_name: str) -> list[str]:
+    pytest_root = project_root / "logs" / "validation_pytest"
+    pytest_root.mkdir(parents=True, exist_ok=True)
+    return [
+        f"--basetemp={pytest_root / stage_name}",
+        "-p",
+        "no:cacheprovider",
+    ]
+
+
 def run_test_stages(project_root: Path) -> tuple[StageResult, ...]:
     """Run the approved focused test files in deterministic stage order."""
 
@@ -162,8 +180,10 @@ def run_test_stages(project_root: Path) -> tuple[StageResult, ...]:
     for spec in TEST_STAGE_SPECS:
         display_command = ("python", "-m", "pytest", spec.test_path, "-q")
         started = time.monotonic()
+        actual_command = [sys.executable, "-m", "pytest", spec.test_path, "-q"]
+        actual_command.extend(_pytest_runtime_arguments(project_root, spec.name))
         completed = subprocess.run(
-            [sys.executable, "-m", "pytest", spec.test_path, "-q"],
+            actual_command,
             cwd=project_root,
             capture_output=True,
             text=True,
@@ -190,8 +210,12 @@ def run_full_suite_stage(project_root: Path) -> StageResult:
 
     display_command = ("python", "-m", "pytest", "tests", "-q")
     started = time.monotonic()
+    actual_command = [sys.executable, "-m", "pytest", "tests", "-q"]
+    actual_command.extend(
+        _pytest_runtime_arguments(project_root, "post_rebuild_full_suite")
+    )
     completed = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests", "-q"],
+        actual_command,
         cwd=project_root,
         capture_output=True,
         text=True,
@@ -584,6 +608,22 @@ def _drop_energy_core_facility_metadata_view_for_rebuild(
         engine.dispose()
 
 
+def _restore_energy_core_facility_metadata_view_after_failed_rebuild(
+    project_root: Path,
+    settings: Settings,
+) -> None:
+    """Restore the project metadata view without masking a notebook failure."""
+
+    engine = connect_project_database(settings)
+    try:
+        create_or_refresh_facility_metadata_view(
+            engine,
+            project_root / "sql" / "003_facility_metadata_view.sql",
+        )
+    finally:
+        engine.dispose()
+
+
 def run_finite_notebooks(
     project_root: Path,
     settings: Settings,
@@ -622,10 +662,10 @@ def run_finite_notebooks(
 
     results: list[NotebookResult] = []
     for notebook in NOTEBOOK_ORDER:
-        if (
-            notebook.endswith("03_spatial_energy_warehouse.ipynb")
-            and not allow_project_table_replacement
-        ):
+        is_spatial_notebook = notebook.endswith(
+            "03_spatial_energy_warehouse.ipynb"
+        )
+        if is_spatial_notebook and not allow_project_table_replacement:
             results.append(
                 NotebookResult(
                     notebook=notebook,
@@ -640,8 +680,30 @@ def run_finite_notebooks(
                 )
             )
             continue
-        if notebook.endswith("03_spatial_energy_warehouse.ipynb"):
-            _drop_energy_core_facility_metadata_view_for_rebuild(settings)
+        view_removed = False
+        if is_spatial_notebook:
+            input_dir = project_root / "data" / "processed" / "batch"
+            missing_inputs = [
+                input_dir / name
+                for name in SPATIAL_NOTEBOOK_REQUIRED_INPUTS
+                if not (input_dir / name).is_file()
+            ]
+            if missing_inputs:
+                missing = ", ".join(path.name for path in missing_inputs)
+                results.append(
+                    NotebookResult(
+                        notebook=notebook,
+                        status="FAILED",
+                        executed_code_cells=0,
+                        error_outputs=1,
+                        output=None,
+                        note=f"required local batch inputs are missing: {missing}",
+                    )
+                )
+                continue
+            view_removed = _drop_energy_core_facility_metadata_view_for_rebuild(
+                settings
+            )
         source = project_root / notebook
         output_name = source.stem + ".executed.ipynb"
         command = [
@@ -659,23 +721,25 @@ def run_finite_notebooks(
             str(output_dir),
             "--ExecutePreprocessor.timeout=600",
         ]
-        completed = subprocess.run(
-            command,
-            cwd=project_root,
-            env=environment,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=900,
-            check=False,
-        )
         output_path = output_dir / output_name
-        if completed.returncode == 0 and output_path.is_file():
-            results.append(_notebook_result_from_output(project_root, notebook, output_path))
-        else:
-            results.append(
-                NotebookResult(
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=project_root,
+                env=environment,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=900,
+                check=False,
+            )
+            if completed.returncode == 0 and output_path.is_file():
+                result = _notebook_result_from_output(
+                    project_root, notebook, output_path
+                )
+            else:
+                result = NotebookResult(
                     notebook=notebook,
                     status="FAILED",
                     executed_code_cells=0,
@@ -687,7 +751,33 @@ def run_finite_notebooks(
                     ),
                     note=_last_nonempty_line(completed.stdout, completed.stderr),
                 )
+        except Exception as error:
+            result = NotebookResult(
+                notebook=notebook,
+                status="FAILED",
+                executed_code_cells=0,
+                error_outputs=1,
+                output=None,
+                note=f"notebook execution failed ({type(error).__name__}: {error})",
             )
+        if is_spatial_notebook and view_removed and result.status == "FAILED":
+            try:
+                _restore_energy_core_facility_metadata_view_after_failed_rebuild(
+                    project_root, settings
+                )
+            except Exception as recovery_error:
+                result = NotebookResult(
+                    notebook=result.notebook,
+                    status=result.status,
+                    executed_code_cells=result.executed_code_cells,
+                    error_outputs=result.error_outputs,
+                    output=result.output,
+                    note=(
+                        f"{result.note}; metadata view recovery failed "
+                        f"({type(recovery_error).__name__}: {recovery_error})"
+                    ),
+                )
+        results.append(result)
     return tuple(results)
 
 
@@ -806,6 +896,28 @@ def write_validation_outputs(
     report_path.write_text(render_markdown_report(summary), encoding="utf-8")
 
 
+def _validation_output_paths(
+    project_root: Path,
+    summary: ValidationSummary,
+    *,
+    failed: bool,
+) -> tuple[Path, Path]:
+    if failed:
+        generated_at = datetime.fromisoformat(summary.generated_at)
+        run_directory = (
+            project_root
+            / "logs"
+            / "validation_failed"
+            / generated_at.strftime("%Y%m%dT%H%M%SZ")
+        )
+    else:
+        run_directory = project_root / "docs"
+    return (
+        run_directory / "validation_summary.json",
+        run_directory / "validation_report.md",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -911,15 +1023,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         checkpoints=checkpoints,
         notebooks=notebooks,
     )
-    write_validation_outputs(
-        summary,
-        project_root / "docs" / "validation_summary.json",
-        project_root / "docs" / "validation_report.md",
-    )
-
     failed = any(stage.status == "FAILED" for stage in stages) or any(
         notebook.status == "FAILED" for notebook in notebooks
     )
+    json_path, report_path = _validation_output_paths(
+        project_root,
+        summary,
+        failed=failed,
+    )
+    write_validation_outputs(summary, json_path, report_path)
     print(
         json.dumps(
             {

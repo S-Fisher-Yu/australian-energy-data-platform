@@ -267,7 +267,9 @@ set explicitly.
 MQTT_BROKER = "broker.hivemq.com"
 MQTT_PORT = 1883
 MQTT_KEEPALIVE = 60
-MQTT_TOPIC = "australian-energy/facility"
+MQTT_TOPIC = os.getenv(
+    "MQTT_TOPIC", "australian-energy/facility"
+).strip()
 PUBLISH_DELAY_SECONDS = 0.1
 REPLAY_DELAY_SECONDS = 60
 

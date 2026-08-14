@@ -277,7 +277,6 @@ def test_notebook_preserves_baseline_but_disables_network_actions_by_default() -
 
     assert 'MQTT_BROKER = "broker.hivemq.com"' in source
     assert "MQTT_PORT = 1883" in source
-    assert 'MQTT_TOPIC = "australian-energy/facility"' in source
     assert "PUBLISH_DELAY_SECONDS = 0.1" in source
     assert "REPLAY_DELAY_SECONDS = 60" in source
     assert "ENERGY_PLATFORM_RUN_MQTT_SMOKE" in source
@@ -287,3 +286,29 @@ def test_notebook_preserves_baseline_but_disables_network_actions_by_default() -
     assert "REPLAY_MAX_ROUNDS" in source
     assert "max_messages=3" in source
     assert "enabled=RUN_CONTINUOUS_REPLAY" in source
+
+
+def test_streaming_notebook_uses_the_runtime_mqtt_base_topic() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    builder = (
+        project_root / "scripts" / "build_openelectricity_stream_notebook.py"
+    ).read_text(encoding="utf-8")
+    notebook = json.loads(
+        (
+            project_root
+            / "notebooks"
+            / "streaming"
+            / "04_openelectricity_stream.ipynb"
+        ).read_text(encoding="utf-8")
+    )
+    notebook_source = "\n".join(
+        "".join(cell.get("source", [])) for cell in notebook["cells"]
+    )
+    expected = (
+        'MQTT_TOPIC = os.getenv(\n'
+        '    "MQTT_TOPIC", "australian-energy/facility"\n'
+        ").strip()"
+    )
+
+    assert expected in builder
+    assert expected in notebook_source

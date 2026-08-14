@@ -617,14 +617,20 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
         "The full suite connects to local PostgreSQL",
         "requires the verified 874-row `facility_metadata_mv`",
         "does not enable network smoke, execute Notebooks, or replace tables",
-        "rewrites `docs/validation_report.md` and `docs/validation_summary.json`",
+        "a successful run rewrites `docs/validation_report.md` and "
+        "`docs/validation_summary.json`",
+        "a failed run preserves those public files and writes diagnostics under "
+        "ignored `logs/validation_failed/`",
     ):
         assert phrase in english_path4
     for phrase in (
         "完整测试套件会连接本地 PostgreSQL",
         "需要经过验证的 874 行 `facility_metadata_mv`",
         "不会启动网络冒烟、执行 Notebook 或替换数据表",
-        "会重写 `docs/validation_report.md` 和 `docs/validation_summary.json`",
+        "成功运行才会重写 `docs/validation_report.md` 和 "
+        "`docs/validation_summary.json`",
+        "失败运行会保留这些公开文件，并把诊断写入已忽略的 "
+        "`logs/validation_failed/`",
     ):
         assert phrase in chinese_path4
 
