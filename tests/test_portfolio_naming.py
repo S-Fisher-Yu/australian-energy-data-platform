@@ -407,6 +407,115 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     assert "4,913 行记录均具有非空几何对象" in chinese_key_results
 
 
+def test_readme_documents_the_bounded_windows_reproduction_contract() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    required = (
+        r"python -m venv .venv",
+        r'.\.venv\Scripts\python.exe -m pip install -e ".[dev]"',
+        r"Copy-Item .env.example .env",
+        r".\.venv\Scripts\python.exe -m pytest -q",
+        r".\.venv\Scripts\python.exe scripts\create_project_database.py",
+        "01_abs_business_data.ipynb",
+        "02_emissions_and_power_stations.ipynb",
+        "03_spatial_energy_warehouse.ipynb",
+        "04_openelectricity_stream.ipynb",
+        "05_interactive_energy_dashboard.ipynb",
+        "ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT",
+        "ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL",
+        "ENERGY_PLATFORM_RUN_MQTT_SMOKE",
+        "ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER",
+        "ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY",
+        r".\.venv\Scripts\python.exe scripts\run_validation.py",
+    )
+    for value in required:
+        assert value in readme
+    assert "australian_energy_portfolio" in readme
+    assert "energy_core" in readme
+    assert "NGER_FINAL.csv" in readme
+    assert "PS_FINAL.csv" in readme
+
+
+def test_readme_relative_file_links_exist() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\[[^]]+\]\((?!https?://|#)([^)#]+)(?:#[^)]+)?\)", readme)
+    missing = sorted({target for target in targets if not (project_root / target).exists()})
+    assert missing == []
+
+
+def test_readme_separates_four_reproduction_paths_and_explains_commands() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english = readme[english_anchor:chinese_anchor]
+    chinese = readme[chinese_anchor:]
+
+    for phrase in (
+        "Review committed evidence",
+        "Safe local validation",
+        "Current public-data workflow",
+        "Strict historical baseline",
+        "git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git",
+        "Set-Location australian-energy-data-platform",
+        "Purpose:",
+        "Runs:",
+        "Cost or side effect:",
+        "Output:",
+        "Success check:",
+        "Supports:",
+    ):
+        assert phrase in english
+
+    for phrase in (
+        "查看已提交证据",
+        "安全本地验证",
+        "当前公开数据流程",
+        "严格历史基线",
+        "用途：",
+        "实际执行：",
+        "成本或副作用：",
+        "输出：",
+        "成功检查：",
+        "支持的结论：",
+    ):
+        assert phrase in chinese
+
+    assert "public clone cannot reproduce the private historical snapshots" in english
+    assert "仅下载公开仓库无法复现未公开的历史快照" in chinese
+
+
+def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+
+    for target in (
+        "src/australian_energy/",
+        "notebooks/batch/",
+        "notebooks/streaming/",
+        "sql/",
+        "scripts/",
+        "tests/",
+        "docs/",
+        "data/",
+    ):
+        assert f"]({target})" in readme
+
+    for target in (
+        "docs/architecture.md",
+        "docs/data_dictionary.md",
+        "docs/validation_report.md",
+        "docs/reconstruction_log.md",
+        "data/README.md",
+    ):
+        assert f"]({target})" in readme
+
+    assert "private_guides" not in readme
+    assert "interview" not in readme.lower()
+    assert "contribution" not in readme.lower()
+
+
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
     project_root = Path(__file__).resolve().parents[1]
     completed = subprocess.run(

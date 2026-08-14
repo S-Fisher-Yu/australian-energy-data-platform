@@ -126,98 +126,135 @@ The [full validation report](docs/validation_report.md) is a dated evidence snap
 
 ## Use, Reproduce, and Verify
 
-### Repository Map
+### Choose a Reproduction Path
 
-```text
-.
-├── src/australian_energy/
-│   ├── batch/                  # ABS, facility, integration, and database logic
-│   └── streaming/              # OpenElectricity, MQTT, and dashboard logic
-├── notebooks/
-│   ├── batch/                  # Batch foundation and spatial warehouse
-│   └── streaming/              # MQTT stream and interactive dashboard
-├── sql/                        # energy_core schema, PostGIS, metadata view
-├── scripts/                    # Database setup, Notebook builders, validation
-├── tests/                      # Unit, database, safety, and regression tests
-├── docs/                       # Architecture, dictionary, evidence, images
-└── data/                       # Ignored local artifacts and storage guidance
-```
+Start with the least invasive path that answers your question. Commands appear once in the relevant subsection below.
 
-Reusable modules contain the tested logic, while the Notebooks present the steps in execution order. Builder scripts generate both streaming Notebooks deterministically so their code and documentation remain synchronized.
+| Path | Scope | Network or database effect |
+| --- | --- | --- |
+| [Review committed evidence](#path-1--review-committed-evidence) | Inspect the public images, Notebooks, documentation, and dated validation evidence. | None |
+| [Safe local validation](#path-2--safe-local-validation) | Install the project, run tests, and regenerate a bounded evidence report. | No network smoke, Notebook execution, or table replacement; validation may attempt read-only database checks and rewrites the two validation documents. |
+| [Current public-data workflow](#path-3--current-public-data-and-live-workflow) | Reacquire ABS data or OpenElectricity observations and run only the explicitly selected stages. | Controlled local file/database writes and optional bounded network access. |
+| [Strict historical baseline](#path-4--strict-historical-baseline) | Rebuild the dated batch and spatial baseline using the private snapshots described in the data guide. | Requires local files that are not distributed in this repository; Notebook 03 replaces only seven allowlisted project tables after explicit opt-in. |
 
-### Local Environment
+The current public-data workflow and the strict historical baseline answer different questions. A public clone can rerun available source logic, but a public clone cannot reproduce the private historical snapshots or guarantee identical values from changing upstream sources.
 
-Use Python 3.12, PostgreSQL 16, and PostGIS 3.6. From the repository root:
+### From Zero on Windows
+
+Use 64-bit Python 3.12, PostgreSQL 16, and PostGIS 3.6. In PowerShell, clone the repository and create an isolated Python environment:
 
 ```powershell
+git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git
+Set-Location australian-energy-data-platform
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit only the ignored local `.env`. Never place real credentials in `.env.example`, Notebooks, terminal transcripts, screenshots, or chat.
+| Command | What it does | Cost, output, and success check |
+| --- | --- | --- |
+| `git clone ...` | Downloads the tracked public repository. | Network download; success creates `australian-energy-data-platform`. |
+| `Set-Location ...` | Makes the repository the active PowerShell directory. | No external effect; the prompt should now point at the repository. |
+| `python -m venv .venv` | Creates an isolated local Python environment. | Writes `.venv/`; success creates `.venv\Scripts\python.exe`. |
+| `python.exe -m pip install -e ".[dev]"` | Installs the package and its test/Notebook tools into that environment. | Downloads packages when absent; success ends without an installation error. |
+| `Copy-Item .env.example .env` | Creates the ignored local configuration only when it does not already exist. | Writes `.env` once and never overwrites an existing file. |
 
-```dotenv
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=australian_energy_portfolio
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_local_password_here
-OPENELECTRICITY_API_KEY=your_openelectricity_api_key_here
-MQTT_BROKER=broker.hivemq.com
-MQTT_PORT=1883
-MQTT_TOPIC=australian-energy/facility
-```
+Use [`.env.example`](.env.example) only as the template for the ignored local `.env` copy. Keep `POSTGRES_DB=australian_energy_portfolio`; fill `POSTGRES_PASSWORD` locally for database work and `OPENELECTRICITY_API_KEY` locally for live retrieval. The remaining variable names and safe placeholders are documented in the template. Never place a real password or API key in chat, screenshots, Notebook cells, terminal transcripts, or Git.
 
-Create the dedicated database and project schema:
+### Repository Map
+
+| Area | Responsibility | When it is used |
+| --- | --- | --- |
+| [`src/australian_energy/`](src/australian_energy/) | Tested batch, database, streaming, MQTT, and dashboard modules. | Imported by tests and all five Notebooks. |
+| [`notebooks/batch/`](notebooks/batch/) | ABS acquisition, facility baseline inspection, and spatial warehouse materialization. | Paths 3 and 4, in numeric order. |
+| [`notebooks/streaming/`](notebooks/streaming/) | OpenElectricity materialization, MQTT publishing, and the interactive map. | Path 3 safe or live streaming stages. |
+| [`sql/`](sql/) | `energy_core` schema, PostGIS objects, and facility metadata view. | Database initialization and Notebook 03. |
+| [`scripts/`](scripts/) | Database setup, deterministic Notebook builders, and validation orchestration. | Environment/database setup and verification. |
+| [`tests/`](tests/) | Unit, contract, privacy, database-safety, and regression checks. | Path 2 and the validation script. |
+| [`docs/`](docs/) | Architecture, data dictionary, dated evidence, reconstruction notes, and public images. | Path 1 and result interpretation. |
+| [`data/`](data/) | Ignored local downloads, caches, snapshots, and generated data. | Paths 3 and 4; follow the tracked storage guide. |
+
+Reusable modules contain the tested logic; the Notebooks present it in execution order. The two streaming Notebook builders keep generated code and narrative synchronized.
+
+### Database Boundary for Paths 3 and 4
+
+If you will use PostgreSQL/PostGIS, create the dedicated project database and schema before a live dashboard metadata read or a historical warehouse rebuild:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\create_project_database.py
 ```
 
-The safety layer rejects every database except `australian_energy_portfolio`. DataFrame replacement is restricted to seven named tables inside `energy_core`.
+**Purpose:** initialize the isolated PostgreSQL/PostGIS target. **Runs:** [`create_project_database.py`](scripts/create_project_database.py), which accepts only `australian_energy_portfolio`, creates it if absent, applies the SQL files, and makes `energy_core` available. **Cost or side effect:** creates the dedicated database/schema when absent; it never drops or replaces a database. **Output:** database status, schema availability, and PostGIS version. **Success check:** all three are printed without an exception. **Supports:** a safe persistence boundary for the optional live metadata read and Notebook 03.
 
-### Batch Workflow
+<a id="path-1--review-committed-evidence"></a>
 
-Exact baseline reproduction requires two ignored, locally retained processed snapshots:
+### Path 1 — Review Committed Evidence
 
-```text
-data/processed/batch/NGER_FINAL.csv
-data/processed/batch/PS_FINAL.csv
+No setup is required. Start with the three figures and conclusions in [Outcomes and Interpretation](#outcomes-and-interpretation), then inspect the five linked Notebooks in the later paths and the dated [validation report](docs/validation_report.md). This path verifies what the repository documents; it does not claim that code has run on your computer.
+
+<a id="path-2--safe-local-validation"></a>
+
+### Path 2 — Safe Local Validation
+
+Run the finite automated suite first:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The persistent geocoding cache from the earlier run is unavailable. Running geocoding again cannot prove that every coordinate would be identical, so the processed snapshots remain local baseline evidence rather than public datasets.
+**Purpose:** catch transformation, schema, MQTT, dashboard, privacy, and safety regressions. **Runs:** the `tests/` suite with no Notebook execution or model training. **Cost or side effect:** CPU-only test work; configured database tests may read a dedicated local database, but the suite does not opt into table replacement or MQTT publishing. **Output:** a pytest pass/fail summary. **Success check:** the command exits with code 0 and no failures. **Supports:** confidence that the tested platform contracts still hold; it does not recreate historical datasets.
 
-Run the first two batch Notebooks:
+Then run the evidence reconciliation command:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_validation.py
+```
+
+**Purpose:** rerun ordered tests and reconcile available local artifacts against documented checkpoints. **Runs:** focused tests, the full finite suite, read-only evidence collection, and report rendering. **Cost or side effect:** no network smoke, Notebook execution, or table replacement by default; it may attempt read-only queries against `australian_energy_portfolio` and rewrites `docs/validation_report.md` plus `docs/validation_summary.json`. **Output:** a fresh local validation report with unavailable evidence marked `BLOCKED`. **Success check:** no stage is `FAILED`; missing private data may remain explicitly blocked. **Supports:** a dated statement about the evidence actually available in this run, not an inference from the committed snapshot.
+
+<a id="path-3--current-public-data-and-live-workflow"></a>
+
+### Path 3 — Current Public-Data and Live Workflow
+
+This path is deliberately partial: it reacquires sources that remain publicly reachable, but it does not synthesize the missing coordinate-enhanced facility snapshots.
+
+<a id="public-abs-batch-stage"></a>
+
+#### Public ABS batch stage
 
 ```powershell
 New-Item -ItemType Directory -Force logs/notebooks | Out-Null
 .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/01_abs_business_data.ipynb --output 01_abs_business_data.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
-.\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/02_emissions_and_power_stations.ipynb --output 02_emissions_and_power_stations.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 ```
 
-The spatial warehouse Notebook replaces only the seven named project tables. Enable replacement only after confirming that the target is the dedicated database:
+**Purpose:** reacquire and clean the public ABS workbook. **Runs:** [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb), which discovers the official workbook, caches it under ignored `data/raw/batch/`, writes two cleaned CSV files, validates their contracts, and renders the state-level chart. **Cost or side effect:** bounded web download plus local files under ignored `data/` and `logs/`. **Output:** `logs/notebooks/01_abs_business_data.executed.ipynb` and the cleaned ABS outputs. **Success check:** nbconvert exits successfully and the executed Notebook reaches its validation and takeaways cells. **Supports:** current reproduction of the ABS cleaning logic; upstream revisions may change values.
 
-```powershell
-$env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT = "1"
-try {
-    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/03_spatial_energy_warehouse.ipynb --output 03_spatial_energy_warehouse.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
-} finally {
-    Remove-Item Env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT -ErrorAction SilentlyContinue
-}
-```
-
-The controlled rebuild creates or refreshes the seven tables and facility metadata view in `energy_core` without dropping the database.
-
-### Streaming Workflow
-
-Normal execution validates sanitized test fixtures without requesting historical data or publishing MQTT messages:
+#### Safe streaming stage
 
 ```powershell
 .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_openelectricity_stream.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 ```
 
-Use a unique topic for the three-message smoke test:
+**Purpose:** inspect the streaming transformation with external actions disabled. **Runs:** [`04_openelectricity_stream.ipynb`](notebooks/streaming/04_openelectricity_stream.ipynb) against sanitized fixtures. **Cost or side effect:** writes only the executed Notebook; it neither retrieves historical data nor publishes MQTT. **Output:** `logs/notebooks/04_openelectricity_stream.executed.ipynb`. **Success check:** the Notebook completes and reports the live switches as disabled. **Supports:** transformation and message-contract behavior, not current provider data.
+
+To retrieve current provider data, configure the API key only in local `.env`, then opt in for this run:
+
+```powershell
+$env:ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL = "1"
+try {
+    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_current_data.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL -ErrorAction SilentlyContinue
+}
+```
+
+**Purpose:** request the Notebook's bounded OpenElectricity window. **Runs:** the same Notebook with `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1`; MQTT smoke and replay remain off. **Cost or side effect:** authenticated network requests and ignored API/cache/materialization files under `data/`. **Output:** the executed Notebook plus a local 13-column streaming materialization when retrieval succeeds. **Success check:** retrieval finishes without partial-result errors and the Notebook reports the observed window and facilities. **Supports:** a current-data result that may differ from the dated baseline as the operating roster changes.
+
+Continuous replay is never implied by the retrieval switch. It additionally requires `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1`, a positive `ENERGY_PLATFORM_REPLAY_MAX_MESSAGES`, and a positive `ENERGY_PLATFORM_REPLAY_MAX_ROUNDS`; without both finite limits the Notebook refuses to start replay.
+
+#### Bounded MQTT smoke and dashboard
+
+Use a unique topic for the exactly three-message publisher:
 
 ```powershell
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -230,11 +267,9 @@ try {
 }
 ```
 
-Historical retrieval requires `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1` and a local API key. Replay requires `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1` plus explicit positive message and round limits. Without both limits, the replay does not start.
+**Purpose:** prove the bounded publisher path. **Runs:** Notebook 04 with `ENERGY_PLATFORM_RUN_MQTT_SMOKE=1` on one unique `/smoke/` topic. **Cost or side effect:** publishes exactly three messages to the configured public MQTT broker and writes an executed Notebook. **Output:** a three-message smoke summary. **Success check:** all three publishes are acknowledged. **Supports:** bounded MQTT publication, not continuous replay.
 
-### Dashboard Workflow
-
-Use two PowerShell windows with the same unique topic. Start the subscriber:
+For the interactive check, open a second PowerShell window and use the same topic in both windows. Start the subscriber in window 1:
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER = "1"
@@ -242,7 +277,9 @@ $env:MQTT_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
 .\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
 ```
 
-Run the three-message publisher in the second window:
+**Purpose:** open the live facility dashboard. **Runs:** [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb) with the subscriber explicitly enabled. **Cost or side effect:** starts a local Jupyter server, connects to MQTT, and may perform read-only facility metadata queries. **Output:** an interactive map in the browser. **Success check:** the Notebook reports a broker connection and topic subscription. **Supports:** live dashboard behavior.
+
+In window 2, publish three messages to the identical topic:
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_MQTT_SMOKE = "1"
@@ -254,21 +291,63 @@ try {
 }
 ```
 
-Check the message count, number of unique facilities, map markers, Power/Emissions control, region and fuel filters, market values, and popup content. Select **Stop Subscription** before closing the Notebook to release MQTT and database resources.
+**Purpose:** feed the open dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher. **Cost or side effect:** three public-broker messages and one local executed Notebook. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the committed dashboard image. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
 
-### Verification
+<a id="path-4--strict-historical-baseline"></a>
 
-Run the complete automated test suite and the evidence reconciliation script:
+### Path 4 — Strict Historical Baseline
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe scripts\run_validation.py
+First place the two unpublished snapshots at the paths specified by the [local data storage rules](data/README.md):
+
+```text
+data/processed/batch/NGER_FINAL.csv
+data/processed/batch/PS_FINAL.csv
 ```
 
-The default validation command does not enable the network smoke test, execute Notebooks, or permit table replacement. Optional live actions require explicit flags. [The validation report](docs/validation_report.md) records commands, checkpoints, Notebook results, and explained source differences.
+These snapshots retain coordinate augmentation from the dated run. The original geocoding cache is unavailable, so fresh geocoding cannot prove coordinate equality. Do not distribute or commit these files.
+
+After completing the shared database step, run the [public ABS stage](#public-abs-batch-stage) above as Notebook 01, then continue here with Notebook 02. The Notebook 01 command is not repeated. Because its URL identifies a historical ABS release, confirm the discovered workbook before treating its values as the dated baseline.
+
+```powershell
+.\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/02_emissions_and_power_stations.ipynb --output 02_emissions_and_power_stations.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
+```
+
+| Notebook | Purpose and execution | Output and success check |
+| --- | --- | --- |
+| [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | Acquires, cleans, and validates the dated ABS workbook. Network download occurs only when the workbook is not cached. | Cleaned ABS tables and executed Notebook; success reaches the shape/quality checks. |
+| [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | Loads the two local snapshots, validates their shapes, and prepares facility outputs without re-geocoding. | Validated facility frames and executed Notebook; success reaches its data-contract summary. |
+
+**Purpose:** complete the dated batch inputs in their real dependency order. **Runs:** Notebook 02 after the linked Notebook 01 step. **Cost or side effect:** reads the two private local snapshots and writes an executed Notebook; no geocoding or database replacement. **Output:** all facility inputs required by Notebook 03. **Success check:** both the earlier Notebook 01 command and this Notebook 02 command exit 0. **Supports:** the batch portion of the strict baseline, subject to the source-version boundary stated above.
+
+Verify `.env` still names `australian_energy_portfolio`, then explicitly allow only the seven project-table replacements for Notebook 03:
+
+```powershell
+$env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT = "1"
+try {
+    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/03_spatial_energy_warehouse.ipynb --output 03_spatial_energy_warehouse.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT -ErrorAction SilentlyContinue
+}
+```
+
+**Purpose:** rebuild the spatial analytical warehouse. **Runs:** [`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb), integrating the previous outputs, replacing only seven allowlisted tables in `energy_core`, adding geometry, and refreshing the facility metadata view. **Cost or side effect:** controlled writes to the dedicated project schema; `finally` removes the temporary opt-in. **Output:** seven analytical tables, geometry, metadata view, and the executed Notebook. **Success check:** the Notebook reports the expected table summaries and complete geometry coverage. **Supports:** the dated batch/spatial results shown above; it does not prove that current public sources are identical to the historical snapshots.
+
+### Success Criteria and Evidence Map
+
+| Stage | Inspect after running | Successful observation | Conclusion supported |
+| --- | --- | --- | --- |
+| ABS batch | `data/processed/batch/` and `logs/notebooks/01_abs_business_data.executed.ipynb` | Two cleaned tables pass Notebook validation and the chart is rendered. | ABS acquisition, cleaning, and bounded EDA ran on the observed source version. |
+| Facility baseline | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | Both local snapshot shapes and quality contracts pass. | The private dated facility inputs are internally consistent. |
+| Spatial warehouse | `energy_core` plus `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | Seven tables and the metadata view exist; geometry checks pass. | The dedicated PostgreSQL/PostGIS warehouse was rebuilt. |
+| MQTT smoke | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | Exactly three publishes are acknowledged on the unique topic. | The bounded publisher works. |
+| Dashboard | Live Notebook 05 and the [committed dashboard evidence](#streaming-and-dashboard-evidence) above | Three messages become three markers; controls, filters, values, and popups respond. | The subscriber and interactive map work together. |
+| Validation | [`docs/validation_report.md`](docs/validation_report.md) and [`docs/validation_summary.json`](docs/validation_summary.json) | No stage is `FAILED`; unavailable local-only evidence is identified rather than invented. | The report describes the tested evidence available to that run. |
 
 ## Limitations and Reproduction Boundaries
 
+- `NGER_FINAL.csv` and `PS_FINAL.csv` are unpublished local strict-baseline snapshots; they are not recoverable from a public clone.
+- The current OpenElectricity operating roster and API responses change over time. A current public-data rerun therefore cannot promise exact equality with the dated historical materialization.
+- An explained difference is an auditable source or timing boundary, not permission to invent, conceal, or force values back to the historical result.
 - NGER and power-station matching produced zero exact and zero fallback matches; the 4,913-row result concatenates records rather than resolving shared facilities.
 - The final wide table mixes annual NGER rows with undated power-station rows and repeats state-year ABS context.
 - ABS Table 2 percentages use an unweighted state mean. Nearest-year matching can select a year later than the target and introduce look-ahead bias.
@@ -281,7 +360,13 @@ The default validation command does not enable the network smoke test, execute N
 
 ## Further Documentation
 
-See the [architecture details](docs/architecture.md), [data dictionary](docs/data_dictionary.md), [validation report](docs/validation_report.md), [reconstruction log](docs/reconstruction_log.md), and [local data storage rules](data/README.md) for supporting technical and reproduction details.
+| Document | What it explains | Read it when |
+| --- | --- | --- |
+| [Architecture details](docs/architecture.md) | Component boundaries, data flow, safety gates, and deployment shape. | You need to understand or extend the system design. |
+| [Data dictionary](docs/data_dictionary.md) | Analytical tables, fields, grains, and key constraints. | You are querying outputs or interpreting columns. |
+| [Validation report](docs/validation_report.md) | The dated commands, checkpoints, Notebook statuses, and explained differences. | You are auditing a reported result or comparing a new run. |
+| [Reconstruction log](docs/reconstruction_log.md) | Evidence provenance, reconstruction decisions, and unresolved gaps. | You need to distinguish preserved behavior from later hardening. |
+| [Local data storage rules](data/README.md) | Ignored paths, snapshot requirements, caches, and safe data handling. | Before downloading, moving, generating, or checking local data. |
 
 ## Licensing
 
@@ -423,98 +508,135 @@ Notebook 05 通过 `dashboard` 验证传入消息，为每个设施保留最新�
 
 ## 使用、复现与验证
 
-### 仓库导览
+### 先选择复现路径
 
-```text
-.
-├── src/australian_energy/
-│   ├── batch/                  # ABS、设施、集成和数据库逻辑
-│   └── streaming/              # OpenElectricity、MQTT 和仪表板逻辑
-├── notebooks/
-│   ├── batch/                  # 批处理基础和空间数据仓库
-│   └── streaming/              # MQTT 流与交互式仪表板
-├── sql/                        # energy_core、PostGIS 和元数据视图
-├── scripts/                    # 数据库配置、Notebook 构建器和验证
-├── tests/                      # 单元、数据库、安全和回归测试
-├── docs/                       # 架构、数据字典、证据和图片
-└── data/                       # 不纳入版本控制的本地文件与存储说明
-```
+先选择能够回答问题、同时影响最小的一条路径。后文只在对应步骤中给出一次命令，避免重复。
 
-可复用模块保存经过测试的逻辑，Notebook 按执行顺序展示工作流程。构建脚本以确定方式生成两个流式 Notebook，确保其中的代码和说明保持同步。
+| 路径 | 可以完成什么 | 网络或数据库影响 |
+| --- | --- | --- |
+| [查看已提交证据](#路径-1查看已提交证据) | 阅读公开图片、Notebook、技术文档和带日期的验证证据。 | 无 |
+| [安全本地验证](#路径-2安全本地验证) | 安装项目，运行测试，并重新生成一份有明确边界的证据报告。 | 不启动网络冒烟、不执行 Notebook、不替换数据表；验证脚本可能尝试只读数据库检查，并重写两份验证文档。 |
+| [当前公开数据流程](#路径-3当前公开数据与实时流程) | 重新获取 ABS 或 OpenElectricity 数据，只运行读者明确选择的阶段。 | 受控的本地文件或数据库写入，以及可选的有限网络访问。 |
+| [严格历史基线](#路径-4严格历史基线) | 使用数据指南所述的本地快照，重建带日期的批处理与空间基线。 | 需要仓库未提供的本地文件；显式开启后，Notebook 03 只替换七张白名单项目表。 |
 
-### 本地环境
+“当前公开数据”与“严格历史基线”回答的是不同问题。公开代码可以重新运行仍可获得的数据源逻辑，但仅下载公开仓库无法复现未公开的历史快照，也无法保证会变化的上游数据仍产生完全相同的数值。
 
-本地运行需要 Python 3.12、PostgreSQL 16 和 PostGIS 3.6。在仓库根目录执行：
+### Windows 从零准备
+
+需要 64 位 Python 3.12、PostgreSQL 16 和 PostGIS 3.6。打开 PowerShell，依次克隆仓库并建立隔离环境：
 
 ```powershell
+git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git
+Set-Location australian-energy-data-platform
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-只编辑被忽略的本地 `.env`。不要把真实凭据写入 `.env.example`、Notebook、终端记录、截图或聊天内容。
+| 命令 | 作用 | 成本、输出与成功判断 |
+| --- | --- | --- |
+| `git clone ...` | 下载公开仓库中受版本控制的文件。 | 会访问网络；成功后出现 `australian-energy-data-platform` 文件夹。 |
+| `Set-Location ...` | 让 PowerShell 进入项目根目录。 | 无外部影响；命令提示符应指向仓库。 |
+| `python -m venv .venv` | 创建本项目独立的 Python 环境。 | 写入 `.venv/`；成功后存在 `.venv\Scripts\python.exe`。 |
+| `python.exe -m pip install -e ".[dev]"` | 在该环境中安装项目以及测试、Notebook 工具。 | 本地缺包时会下载依赖；无安装错误即成功。 |
+| `Copy-Item .env.example .env` | 仅在 `.env` 不存在时创建本地配置副本。 | 只写入一次，不会覆盖已有 `.env`。 |
 
-```dotenv
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=australian_energy_portfolio
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_local_password_here
-OPENELECTRICITY_API_KEY=your_openelectricity_api_key_here
-MQTT_BROKER=broker.hivemq.com
-MQTT_PORT=1883
-MQTT_TOPIC=australian-energy/facility
-```
+只编辑本地且已被忽略的 `.env` 副本；变量和安全占位符见 [`.env.example`](.env.example)。数据库工作必须保留 `POSTGRES_DB=australian_energy_portfolio` 并在本地填写 `POSTGRES_PASSWORD`；实时数据获取需要在本地填写 `OPENELECTRICITY_API_KEY`。不要把真实密码或 API Key 发到聊天、截图、Notebook 单元、终端记录或 Git 中。
 
-创建专用数据库和项目 schema：
+### 仓库导览
+
+| 位置 | 主要职责 | 会在何时使用 |
+| --- | --- | --- |
+| [`src/australian_energy/`](src/australian_energy/) | 经过测试的批处理、数据库、流处理、MQTT 和地图模块。 | 测试和五个 Notebook 都会导入。 |
+| [`notebooks/batch/`](notebooks/batch/) | ABS 获取、设施基线检查与空间仓库物化。 | 路径 3 和路径 4，按编号运行。 |
+| [`notebooks/streaming/`](notebooks/streaming/) | OpenElectricity 物化、MQTT 发布与交互地图。 | 路径 3 的安全或实时流处理阶段。 |
+| [`sql/`](sql/) | `energy_core` schema、PostGIS 对象与设施元数据视图。 | 数据库初始化和 Notebook 03。 |
+| [`scripts/`](scripts/) | 数据库初始化、确定性 Notebook 构建器与验证编排。 | 环境/数据库准备和验证。 |
+| [`tests/`](tests/) | 单元、契约、隐私、数据库安全与回归检查。 | 路径 2 和验证脚本。 |
+| [`docs/`](docs/) | 架构、数据字典、带日期的证据、重建记录和公开图片。 | 路径 1 及结果解释。 |
+| [`data/`](data/) | 不提交的本地下载、缓存、快照和生成数据。 | 路径 3、4；须遵守其中的数据存储说明。 |
+
+可复用模块保存经过测试的逻辑，Notebook 按真实依赖顺序展示流程；两个流式 Notebook 的构建脚本用于保持生成代码和说明同步。
+
+### 路径 3、4 共用的数据库边界
+
+如果要使用 PostgreSQL/PostGIS，请在实时地图读取元数据或历史仓库重建之前，先创建专用项目数据库与 schema：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\create_project_database.py
 ```
 
-安全层会拒绝 `australian_energy_portfolio` 之外的数据库。DataFrame 替换仅允许写入 `energy_core` 内七个已命名的数据表。
+**用途：**初始化隔离的 PostgreSQL/PostGIS 目标。**实际执行：**[`create_project_database.py`](scripts/create_project_database.py)只接受 `australian_energy_portfolio`，不存在时创建该数据库，执行 SQL 文件并准备 `energy_core`。**成本或副作用：**在缺失时创建专用数据库/schema；绝不会删除或替换整个数据库。**输出：**数据库状态、schema 可用性和 PostGIS 版本。**成功检查：**三项信息均打印且没有异常。**支持的结论：**为可选的实时元数据读取和 Notebook 03 提供受保护的持久化边界。
 
-### 批处理流程
+<a id="路径-1查看已提交证据"></a>
 
-精确复现基线需要两个不会进入版本控制、仅在本地保留的处理结果：
+### 路径 1：查看已提交证据
 
-```text
-data/processed/batch/NGER_FINAL.csv
-data/processed/batch/PS_FINAL.csv
+无需安装环境。先阅读[成果与解释](#成果与解释)中的三张图片和结论，再查看后续路径中链接的五个 Notebook，以及带日期的[验证报告](docs/validation_report.md)。这条路径只能核对仓库已经记录了什么，不能表示代码已在你的电脑上运行。
+
+<a id="路径-2安全本地验证"></a>
+
+### 路径 2：安全本地验证
+
+先运行有限的自动化测试：
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-早期运行使用的持久化地理编码缓存已经不可用。重新执行地理编码无法证明每个坐标都与原结果一致，因此这些处理结果只在本地用于基线核验，不作为公开数据集发布。
+**用途：**发现转换、schema、MQTT、地图、隐私和安全边界的回归。**实际执行：**运行 `tests/`，不执行 Notebook，也没有模型训练。**成本或副作用：**只消耗有限 CPU；配置了专用数据库时，部分测试可能只读访问数据库，但不会主动开启表替换或 MQTT 发布。**输出：**pytest 通过/失败摘要。**成功检查：**退出码为 0 且没有失败。**支持的结论：**经过测试的平台契约仍成立；它不会重建历史数据。
 
-先运行前两个批处理 Notebook：
+再运行证据核对命令：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_validation.py
+```
+
+**用途：**重新运行有序测试，并把当前本地可用证据与记录的检查点核对。**实际执行：**聚焦测试、完整有限测试、只读证据收集和报告生成。**成本或副作用：**默认不启动网络冒烟、不执行 Notebook、不允许替换数据表；可能只读查询 `australian_energy_portfolio`，并重写 `docs/validation_report.md` 与 `docs/validation_summary.json`。**输出：**新的本地验证报告，缺失证据会标记为 `BLOCKED`。**成功检查：**没有阶段标记为 `FAILED`；本地私有数据缺失可以明确保持为阻塞。**支持的结论：**报告只说明本次运行实际拿到的证据，不会沿用旧快照替本次运行下结论。
+
+<a id="路径-3当前公开数据与实时流程"></a>
+
+### 路径 3：当前公开数据与实时流程
+
+这条路径有意保持为“部分公开复现”：它可以重新获取仍公开可达的数据源，但不会伪造已经缺失的坐标增强设施快照。
+
+<a id="公开-abs-批处理阶段"></a>
+
+#### 公开 ABS 批处理阶段
 
 ```powershell
 New-Item -ItemType Directory -Force logs/notebooks | Out-Null
 .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/01_abs_business_data.ipynb --output 01_abs_business_data.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
-.\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/02_emissions_and_power_stations.ipynb --output 02_emissions_and_power_stations.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 ```
 
-空间数据仓库 Notebook 只会替换七张指定的项目数据表。启用替换前，必须确认目标是专用数据库：
+**用途：**重新获取并清洗公开 ABS 工作簿。**实际执行：**[`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb)会发现官方工作簿，将其缓存在已忽略的 `data/raw/batch/`，写出两张清洗表，验证数据契约并生成州级图。**成本或副作用：**有限网页下载，并在已忽略的 `data/` 与 `logs/` 下写文件。**输出：**`logs/notebooks/01_abs_business_data.executed.ipynb` 和两张清洗表。**成功检查：**nbconvert 正常退出，执行后的 Notebook 到达验证和结论单元。**支持的结论：**ABS 清洗逻辑可在当前源版本上重跑；上游修订可能改变数值。
 
-```powershell
-$env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT = "1"
-try {
-    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/03_spatial_energy_warehouse.ipynb --output 03_spatial_energy_warehouse.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
-} finally {
-    Remove-Item Env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT -ErrorAction SilentlyContinue
-}
-```
-
-受控重建会在 `energy_core` 中创建或刷新七张数据表和设施元数据视图，但不会删除数据库。
-
-### 流式处理流程
-
-正常执行只验证不含敏感信息的测试数据，不会请求历史数据，也不会发布 MQTT 消息：
+#### 安全流处理阶段
 
 ```powershell
 .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_openelectricity_stream.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 ```
 
-如需运行固定发送三条消息的冒烟测试，请使用唯一主题：
+**用途：**在关闭外部操作的情况下检查流处理转换。**实际执行：**[`04_openelectricity_stream.ipynb`](notebooks/streaming/04_openelectricity_stream.ipynb)使用不含敏感信息的测试数据。**成本或副作用：**只写执行后的 Notebook；不获取历史数据，也不发布 MQTT。**输出：**`logs/notebooks/04_openelectricity_stream.executed.ipynb`。**成功检查：**Notebook 完成，并显示各实时开关均为关闭。**支持的结论：**转换和消息契约可以运行，但不代表当前供应方数据。
+
+如需获取当前供应方数据，只在本地 `.env` 配置 API Key，并对本次运行显式开启：
+
+```powershell
+$env:ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL = "1"
+try {
+    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_current_data.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL -ErrorAction SilentlyContinue
+}
+```
+
+**用途：**请求 Notebook 中有限的 OpenElectricity 时间窗。**实际执行：**同一 Notebook 加上 `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1`；MQTT 冒烟与重放仍关闭。**成本或副作用：**带认证的网络请求，以及 `data/` 下被忽略的 API 缓存和物化数据。**输出：**执行后的 Notebook；成功时还会生成本地 13 列流数据。**成功检查：**获取过程没有部分结果错误，Notebook 显示实际时间窗和设施数。**支持的结论：**得到一份当前数据结果；在运设施名单变化时，它可以与带日期的基线不同。
+
+历史获取开关不会隐式启动连续重放。连续重放还必须设置 `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1`、正数 `ENERGY_PLATFORM_REPLAY_MAX_MESSAGES` 和正数 `ENERGY_PLATFORM_REPLAY_MAX_ROUNDS`；缺少任一有限上限时，Notebook 会拒绝开始重放。
+
+#### 有限 MQTT 冒烟与交互地图
+
+用唯一 topic 运行固定三条消息的发布端：
 
 ```powershell
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -527,11 +649,9 @@ try {
 }
 ```
 
-历史数据获取需要设置 `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1`，并在本地配置 API Key。数据重放需要设置 `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1`，同时提供正数的消息数量和重放轮数上限；缺少任一上限时，重放不会启动。
+**用途：**验证有明确上限的发布路径。**实际执行：**Notebook 04 在一个唯一 `/smoke/` topic 上设置 `ENERGY_PLATFORM_RUN_MQTT_SMOKE=1`。**成本或副作用：**向配置的公共 MQTT broker 发布固定三条消息，并写出执行后的 Notebook。**输出：**三条消息的冒烟摘要。**成功检查：**三次发布都收到确认。**支持的结论：**有限 MQTT 发布可用，不代表连续重放。
 
-### 仪表板操作
-
-使用两个 PowerShell 窗口，并保证主题完全相同。先启动订阅端：
+交互检查需要两个 PowerShell 窗口，并保证 topic 完全一致。在窗口 1 启动订阅端：
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER = "1"
@@ -539,7 +659,9 @@ $env:MQTT_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
 .\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
 ```
 
-在第二个窗口运行只发送三条消息的发布端：
+**用途：**打开实时设施地图。**实际执行：**显式启用订阅端的 [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb)。**成本或副作用：**启动本地 Jupyter 服务、连接 MQTT，并可能只读查询设施元数据。**输出：**浏览器中的交互地图。**成功检查：**Notebook 报告已连接 broker 并完成 topic 订阅。**支持的结论：**实时地图订阅端可以工作。
+
+在窗口 2 向相同 topic 发布三条消息：
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_MQTT_SMOKE = "1"
@@ -551,21 +673,63 @@ try {
 }
 ```
 
-检查消息数量、唯一设施数量、地图标记、Power/Emissions 切换控件、地区和燃料筛选器、市场数值以及弹窗内容。关闭 Notebook 前请点击 **Stop Subscription**，释放 MQTT 与数据库资源。
+**用途：**用确定且很小的样本驱动已打开的地图。**实际执行：**Notebook 04 的有限发布端。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
 
-### 验证流程
+<a id="路径-4严格历史基线"></a>
 
-运行完整的自动化测试套件和证据核对脚本：
+### 路径 4：严格历史基线
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe scripts\run_validation.py
+先按照[本地数据存储规则](data/README.md)，把两份未公开快照放在指定位置：
+
+```text
+data/processed/batch/NGER_FINAL.csv
+data/processed/batch/PS_FINAL.csv
 ```
 
-默认验证命令不会启动网络冒烟测试，不会执行 Notebook，也不会允许替换数据库表。所有可选实时操作都需要显式开关。[验证报告](docs/validation_report.md)记录执行命令、检查点、Notebook 结果和已经解释的数据源差异。
+这些快照保留了带日期运行中的坐标增强结果。原地理编码缓存已经不可用，因此重新地理编码无法证明坐标完全相等。不要分发或提交这两个文件。
+
+完成共用数据库步骤后，先把上文[公开 ABS 阶段](#公开-abs-批处理阶段)作为 Notebook 01 运行，再在这里继续 Notebook 02；Notebook 01 的命令不重复列出。由于其 URL 指向历史 ABS 发布版，在把数值视为带日期基线前，应核对 Notebook 实际发现的工作簿。
+
+```powershell
+.\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/02_emissions_and_power_stations.ipynb --output 02_emissions_and_power_stations.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
+```
+
+| Notebook | 用途和实际执行 | 输出与成功检查 |
+| --- | --- | --- |
+| [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | 获取、清洗并验证带日期的 ABS 工作簿；本地没有缓存时才会联网下载。 | 清洗后的 ABS 表和执行后 Notebook；成功时通过形状与质量检查。 |
+| [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | 加载两份本地快照，验证形状并准备设施结果，不重新地理编码。 | 通过契约检查的设施数据和执行后 Notebook。 |
+
+**用途：**按真实顺序完成带日期的批处理输入。**实际执行：**在已链接的 Notebook 01 步骤之后运行 Notebook 02。**成本或副作用：**读取两份本地私有快照并写出执行后 Notebook；不重新地理编码，也不替换数据库表。**输出：**Notebook 03 所需的完整设施输入。**成功检查：**先前的 Notebook 01 和本次 Notebook 02 命令退出码均为 0。**支持的结论：**在上述源版本边界内重建严格基线的批处理部分。
+
+再次确认 `.env` 中的数据库名为 `australian_energy_portfolio`，再仅对 Notebook 03 临时允许七张项目表的替换：
+
+```powershell
+$env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT = "1"
+try {
+    .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/batch/03_spatial_energy_warehouse.ipynb --output 03_spatial_energy_warehouse.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=1200
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT -ErrorAction SilentlyContinue
+}
+```
+
+**用途：**重建空间分析仓库。**实际执行：**[`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb)整合前序输出，只替换 `energy_core` 中七张白名单表，添加几何对象并刷新设施元数据视图。**成本或副作用：**对专用项目 schema 进行受控写入；`finally` 会清理临时开关。**输出：**七张分析表、几何对象、元数据视图和执行后 Notebook。**成功检查：**Notebook 输出预期表摘要，并通过完整几何覆盖检查。**支持的结论：**重建上文带日期的批处理与空间结果；它不能证明当前公开数据与历史快照相同。
+
+### 成功条件与证据定位
+
+| 阶段 | 运行后查看 | 成功现象 | 可以支持的结论 |
+| --- | --- | --- | --- |
+| ABS 批处理 | `data/processed/batch/` 和 `logs/notebooks/01_abs_business_data.executed.ipynb` | 两张清洗表通过 Notebook 验证，并生成图表。 | ABS 获取、清洗与有限 EDA 已在本次观察到的源版本上运行。 |
+| 设施基线 | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | 两份本地快照的形状和质量契约通过。 | 带日期的私有设施输入在内部一致。 |
+| 空间仓库 | `energy_core` 和 `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | 七张表和元数据视图存在，几何检查通过。 | 专用 PostgreSQL/PostGIS 仓库已重建。 |
+| MQTT 冒烟 | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | 唯一 topic 上固定三次发布均获确认。 | 有明确边界的发布端可用。 |
+| 交互地图 | 实时 Notebook 05 和上文[已提交的地图证据](#流处理与交互地图证据) | 三条消息形成三个标记；切换、筛选、数值与弹窗均响应。 | 订阅端和交互地图可以协同工作。 |
+| 验证 | [`docs/validation_report.md`](docs/validation_report.md) 与 [`docs/validation_summary.json`](docs/validation_summary.json) | 没有阶段为 `FAILED`；缺失的本地证据会明确标记，而不会被编造。 | 报告只描述该次运行实际可用且经过测试的证据。 |
 
 ## 局限性与复现边界
 
+- `NGER_FINAL.csv` 与 `PS_FINAL.csv` 是未公开的本地严格基线快照，无法仅从公开仓库恢复。
+- OpenElectricity 当前在运设施名单和 API 响应会随时间变化，因此当前公开数据重跑不能承诺与带日期的历史物化结果完全一致。
+- “已经解释的差异”代表可审计的数据源或时间边界，不代表可以编造、隐藏差异，或强行把当前结果改回历史数值。
 - NGER 与电站匹配得到 0 个精确匹配和 0 个回退匹配；4,913 行结果只是把记录拼接在一起，并没有识别出两个来源中的同一设施。
 - 最终宽表混合了年度 NGER 记录与没有日期的电站记录，并重复州-年份层面的 ABS 背景信息。
 - ABS 表 2 百分比采用州内非加权平均。按最近年份匹配时，可能选中晚于目标年份的数据，从而产生前视偏差。
@@ -578,7 +742,13 @@ try {
 
 ## 扩展文档
 
-如需了解技术与复现细节，请阅读[架构说明](docs/architecture.md)、[数据字典](docs/data_dictionary.md)、[验证报告](docs/validation_report.md)、[重建日志](docs/reconstruction_log.md)和[本地数据存储规则](data/README.md)。
+| 文档 | 主要说明 | 适合何时阅读 |
+| --- | --- | --- |
+| [架构说明](docs/architecture.md) | 组件边界、数据流、安全门和部署形态。 | 需要理解或扩展系统设计时。 |
+| [数据字典](docs/data_dictionary.md) | 分析表、字段、粒度和关键约束。 | 查询结果或解释字段时。 |
+| [验证报告](docs/validation_report.md) | 带日期的命令、检查点、Notebook 状态和已解释差异。 | 审计结果或比较一次新运行时。 |
+| [重建日志](docs/reconstruction_log.md) | 证据来源、重建决策和未解决缺口。 | 需要区分保留行为与后续加固时。 |
+| [本地数据存储规则](data/README.md) | 忽略路径、快照要求、缓存和安全数据处理。 | 下载、移动、生成或检查本地数据前。 |
 
 ## 许可说明
 
