@@ -6,6 +6,8 @@ import subprocess
 from importlib.util import find_spec
 from pathlib import Path
 
+import pytest
+
 
 EXPECTED_NOTEBOOKS = {
     "notebooks/batch/01_abs_business_data.ipynb",
@@ -77,10 +79,18 @@ def normalized_phrase_digests(text: str) -> set[str]:
     }
 
 
-def assert_headings_in_order(text: str, headings: tuple[str, ...]) -> None:
-    positions = [text.index(heading) for heading in headings]
-    assert positions == sorted(positions)
-    assert len(positions) == len(set(positions))
+def assert_exact_h2_headings(text: str, headings: tuple[str, ...]) -> None:
+    observed = tuple(re.findall(r"^## [^#].*$", text, flags=re.MULTILINE))
+    assert observed == headings
+
+
+def test_heading_contract_rejects_duplicate_and_extra_h2_headings() -> None:
+    approved = ("## One", "## Two")
+
+    with pytest.raises(AssertionError):
+        assert_exact_h2_headings("## One\n## One\n## Two\n", approved)
+    with pytest.raises(AssertionError):
+        assert_exact_h2_headings("## One\n## Extra\n## Two\n", approved)
 
 
 def test_portfolio_package_root_uses_the_domain_name() -> None:
@@ -164,7 +174,7 @@ def test_public_readme_uses_the_approved_compact_information_architecture() -> N
     english = readme[english_anchor:chinese_anchor]
     chinese = readme[chinese_anchor:]
 
-    assert_headings_in_order(english, (
+    assert_exact_h2_headings(english, (
         "## Key Results",
         "## Contents",
         "## Project Scope and Data",
@@ -175,7 +185,7 @@ def test_public_readme_uses_the_approved_compact_information_architecture() -> N
         "## Further Documentation",
         "## Licensing",
     ))
-    assert_headings_in_order(chinese, (
+    assert_exact_h2_headings(chinese, (
         "## 核心成果",
         "## 目录",
         "## 项目范围与数据",
