@@ -84,6 +84,17 @@ def assert_exact_h2_headings(text: str, headings: tuple[str, ...]) -> None:
     assert observed == headings
 
 
+def h2_section(text: str, heading: str) -> str:
+    start = text.index(f"## {heading}")
+    following = text.find("\n## ", start + 1)
+    return text[start:] if following == -1 else text[start:following]
+
+
+def assert_exact_h3_headings(text: str, headings: tuple[str, ...]) -> None:
+    observed = tuple(re.findall(r"^### [^#].*$", text, flags=re.MULTILINE))
+    assert observed == headings
+
+
 def test_heading_contract_rejects_duplicate_and_extra_h2_headings() -> None:
     approved = ("## One", "## Two")
 
@@ -138,8 +149,8 @@ def test_public_readme_is_complete_bilingual_and_neutral() -> None:
     assert readme.count('<a id="english"></a>') == 1
     assert readme.count('<a id="中文"></a>') == 1
     assert english_anchor < chinese_anchor
-    assert "This portfolio repository reconstructs and extends" in readme
-    assert "本作品集仓库基于早期协作完成的学术项目进行重建" in readme
+    assert "earlier collaborative academic work" not in readme
+    assert "早期协作完成的学术项目" not in readme
 
     for phrase in (
         "bounded MQTT streaming",
@@ -196,6 +207,7 @@ def test_public_readme_uses_the_approved_compact_information_architecture() -> N
         "## 扩展文档",
         "## 许可说明",
     ))
+    observed_h2 = set(re.findall(r"^## [^#].*$", readme, flags=re.MULTILINE))
     for obsolete in (
         "## Project Background",
         "## Repository Structure",
@@ -212,7 +224,109 @@ def test_public_readme_uses_the_approved_compact_information_architecture() -> N
         "## 交互式仪表板",
         "## 验证方法",
     ):
-        assert obsolete not in readme
+        assert obsolete not in observed_h2
+
+
+def test_public_readme_explains_platform_design_and_evidence_in_both_languages() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english = readme[english_anchor:chinese_anchor]
+    chinese = readme[chinese_anchor:]
+
+    assert_exact_h3_headings(
+        h2_section(english, "Project Scope and Data"),
+        ("### Platform Objective", "### Data Sources and Their Roles"),
+    )
+    assert_exact_h3_headings(
+        h2_section(english, "Platform Design and Implementation"),
+        (
+            "### End-to-End Architecture",
+            "### Batch Ingestion and Data Quality",
+            "### Spatial Warehouse",
+            "### Streaming and MQTT Controls",
+            "### Interactive Dashboard",
+        ),
+    )
+    assert_exact_h3_headings(
+        h2_section(english, "Outcomes and Interpretation"),
+        (
+            "### Batch and Spatial Outputs",
+            "### Streaming and Dashboard Evidence",
+            "### Validation Evidence",
+        ),
+    )
+    assert_exact_h3_headings(
+        h2_section(chinese, "项目范围与数据"),
+        ("### 平台目标", "### 数据来源及其作用"),
+    )
+    assert_exact_h3_headings(
+        h2_section(chinese, "平台设计与实现"),
+        (
+            "### 端到端架构",
+            "### 批处理接入与数据质量",
+            "### 空间数据仓库",
+            "### 流式消息与 MQTT 控制",
+            "### 交互地图",
+        ),
+    )
+    assert_exact_h3_headings(
+        h2_section(chinese, "成果与解释"),
+        ("### 批处理与空间结果", "### 流处理与交互地图证据", "### 验证证据"),
+    )
+
+    assert english[: english.index("## Project Scope and Data")].count("![") == 1
+    assert chinese[: chinese.index("## 项目范围与数据")].count("![") == 1
+    for image in (
+        "docs/images/interactive_energy_dashboard.png",
+        "docs/images/abs_business_by_state_2024.png",
+        "docs/images/nger_power_station_baseline.png",
+    ):
+        assert readme.count(image) == 2
+
+
+def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english = readme[english_anchor:chinese_anchor]
+    chinese = readme[chinese_anchor:]
+
+    for source in ("ABS Data by Region", "NGER publications", "power-station and geospatial inputs", "OpenElectricity API v4"):
+        assert source in english
+    for source in ("ABS Data by Region", "NGER 发布数据", "电站与地理空间输入", "OpenElectricity API v4"):
+        assert source in chinese
+
+    for phrase in (
+        "Publicly reacquirable",
+        "Local snapshot required for strict baseline",
+        "Changes by release",
+        "Changes with the operating roster and request window",
+        "4,913 × 155",
+        "4,913 / 4,913",
+        "15 matched checkpoints",
+        "three explained source differences",
+        "Generated 2026-08-10",
+        "exactly three MQTT messages",
+        "three active facility markers",
+    ):
+        assert phrase in english
+    for phrase in (
+        "可从官方公开来源重新获取",
+        "严格基线需要本地快照",
+        "会随发布版本变化",
+        "会随在运设施名单和请求时间窗变化",
+        "4,913 × 155",
+        "4,913 / 4,913",
+        "15 个一致检查点",
+        "3 个已解释的数据源差异",
+        "生成于 2026-08-10",
+        "固定三条 MQTT 消息",
+        "三个活动设施标记",
+    ):
+        assert phrase in chinese
 
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
