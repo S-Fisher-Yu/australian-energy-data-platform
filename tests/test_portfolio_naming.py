@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import subprocess
 from importlib.util import find_spec
@@ -673,6 +674,58 @@ def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> N
     assert "private_guides" not in readme
     assert "interview" not in readme.lower()
     assert "contribution" not in readme.lower()
+
+
+def test_public_narrative_omits_non_project_provenance() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    narrative_files = (
+        project_root / "README.md",
+        project_root / "data" / "README.md",
+        *(project_root / "docs").glob("*.md"),
+    )
+    # Keep policy vocabulary encoded so the tracked-file scanner does not
+    # report its own contract source as a public narrative finding.
+    forbidden_hex = (
+        "61737369676e6d656e74",
+        "636f75727365776f726b",
+        "434f4d5035333339",
+        "556e6976657273697479206f66205379646e6579",
+        "7465616d206d656d626572",
+        "7465616d206d656d62657273",
+        "636f6e747269627574696f6e",
+        "636f6e747269627574696f6e73",
+        "7072697661746520636f757273652065766964656e6365",
+    )
+    forbidden_terms = tuple(
+        bytes.fromhex(value).decode("ascii") for value in forbidden_hex
+    )
+    forbidden = re.compile(
+        "|".join(rf"\b{re.escape(term)}\b" for term in forbidden_terms),
+        flags=re.IGNORECASE,
+    )
+    offenders = {
+        path.relative_to(project_root).as_posix(): sorted(
+            {
+                match.group(0)
+                for match in forbidden.finditer(path.read_text(encoding="utf-8"))
+            }
+        )
+        for path in narrative_files
+        if forbidden.search(path.read_text(encoding="utf-8"))
+    }
+
+    for path in sorted((project_root / "notebooks").glob("**/*.ipynb")):
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        markdown = "\n".join(
+            "".join(cell.get("source", []))
+            for cell in notebook["cells"]
+            if cell.get("cell_type") == "markdown"
+        )
+        matches = sorted({match.group(0) for match in forbidden.finditer(markdown)})
+        if matches:
+            offenders[path.relative_to(project_root).as_posix()] = matches
+
+    assert offenders == {}
 
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:

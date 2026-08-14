@@ -158,7 +158,7 @@ The platform separates committed code from local state:
 - `logs` contains ignored Notebook outputs, MQTT state, and smoke-test evidence
 - `tests/fixtures` contains small sanitized deterministic responses
 - `docs/validation_report.md` and `docs/validation_summary.json` contain publishable evidence without secrets
-- The private course evidence tree remains read-only and outside the repository
+- Strict-baseline source artifacts remain outside version control and are supplied only through ignored local paths
 
 The public broker uses plaintext port 1883. The project publishes only public energy observations, uses unique smoke topics, and does not send credentials through MQTT.
 
