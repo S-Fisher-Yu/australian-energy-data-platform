@@ -8,36 +8,6 @@ An end-to-end platform that integrates public Australian regional, emissions, po
 
 ![Verified interactive energy dashboard](docs/images/interactive_energy_dashboard.png)
 
-## Contents
-
-- [Project Overview](#project-overview)
-- [Key Results](#key-results)
-- [Platform Capabilities](#platform-capabilities)
-- [Architecture](#architecture)
-- [Data Sources](#data-sources)
-- [Repository Structure](#repository-structure)
-- [Local Setup](#local-setup)
-- [Batch Pipeline](#batch-pipeline)
-- [Streaming Pipeline](#streaming-pipeline)
-- [Interactive Dashboard](#interactive-dashboard)
-- [Validation](#validation)
-- [Limitations](#limitations)
-- [Licensing](#licensing)
-- [Project Background](#project-background)
-
-## Project Overview
-
-Australian energy analysis requires datasets with different levels of detail, formats, and release schedules. This project integrates annual Australian Bureau of Statistics (ABS) regional indicators, facility-level National Greenhouse and Energy Reporting (NGER) data, power-station metadata, and five-minute electricity records through one auditable workflow.
-
-The repository focuses on four engineering goals:
-
-1. make batch transformations reproducible and testable;
-2. keep credentials local and restrict writes to the dedicated database, schema, and named tables;
-3. require explicit commands or flags for network and MQTT actions, then cap MQTT publishing with positive message and round limits; and
-4. present results through traceable validation records and an interactive facility map.
-
-Raw downloads, generated datasets, locally retained baseline evidence, database dumps, execution logs, and credentials remain outside version control. See [the local data storage rules](data/README.md) for the ignored directory layout.
-
 ## Key Results
 
 Verification reproduced the batch and spatial baseline. The validation report attributes the OpenElectricity count differences to changes in the provider's mutable list of operating facilities between the historical run and the later rerun.
@@ -59,7 +29,46 @@ Verification reproduced the batch and spatial baseline. The validation report at
 
 The OpenElectricity workflow selects facilities marked `operating` when it runs. Because this status can change, the verified rerun reports the current source revision rather than adding records to reproduce an obsolete count.
 
-## Platform Capabilities
+## Contents
+
+- [Project Scope and Data](#project-scope-and-data)
+- [Platform Design and Implementation](#platform-design-and-implementation)
+- [Outcomes and Interpretation](#outcomes-and-interpretation)
+- [Use, Reproduce, and Verify](#use-reproduce-and-verify)
+- [Limitations and Reproduction Boundaries](#limitations-and-reproduction-boundaries)
+- [Further Documentation](#further-documentation)
+- [Licensing](#licensing)
+
+## Project Scope and Data
+
+### Project Overview
+
+Australian energy analysis requires datasets with different levels of detail, formats, and release schedules. This project integrates annual Australian Bureau of Statistics (ABS) regional indicators, facility-level National Greenhouse and Energy Reporting (NGER) data, power-station metadata, and five-minute electricity records through one auditable workflow.
+
+The repository focuses on four engineering goals:
+
+1. make batch transformations reproducible and testable;
+2. keep credentials local and restrict writes to the dedicated database, schema, and named tables;
+3. require explicit commands or flags for network and MQTT actions, then cap MQTT publishing with positive message and round limits; and
+4. present results through traceable validation records and an interactive facility map.
+
+Raw downloads, generated datasets, locally retained baseline evidence, database dumps, execution logs, and credentials remain outside version control. See [the local data storage rules](data/README.md) for the ignored directory layout.
+
+### Data Sources
+
+| Source | Platform role | Public source |
+| --- | --- | --- |
+| Australian Bureau of Statistics (ABS) Data by Region 2011–24 | Business, employment, building, and regional context | [ABS methodology and downloads](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24) |
+| Clean Energy Regulator (CER) NGER publications | Facility production, energy use, and Scope 1 and Scope 2 emissions | [CER reports and data](https://cer.gov.au/markets/reports-and-data) |
+| CER accredited power stations | Location, state, capacity, and renewable fuel source | [Historical renewable energy data](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data) |
+| OpenElectricity API v4 | Five-minute facility power, emissions, market price, and demand | [OpenElectricity API overview](https://docs.openelectricity.org.au/api-reference/overview/) |
+| OpenStreetMap | Interactive map tiles | [OpenStreetMap copyright and licence](https://www.openstreetmap.org/copyright) |
+
+This portfolio repository reconstructs and extends earlier collaborative academic work using public data, reproducible workflows, and additional validation safeguards.
+
+## Platform Design and Implementation
+
+### Platform Capabilities
 
 The platform implements five connected components:
 
@@ -71,7 +80,7 @@ The platform implements five connected components:
 
 The machine-readable validation summary and reader-facing validation report record evidence for every component. The repository does not redistribute locally retained processed snapshots or complete generated datasets.
 
-## Architecture
+### Architecture
 
 The interactive dashboard combines the two data paths: PostgreSQL supplies facility metadata, and MQTT supplies the latest facility readings.
 
@@ -92,17 +101,13 @@ flowchart LR
 
 [Architecture details](docs/architecture.md) explain component boundaries, data flow, and runtime safety. [The data dictionary](docs/data_dictionary.md) defines each dataset's level of detail, fields, geometry, and payload contracts.
 
-## Data Sources
+## Outcomes and Interpretation
 
-| Source | Platform role | Public source |
-| --- | --- | --- |
-| Australian Bureau of Statistics (ABS) Data by Region 2011–24 | Business, employment, building, and regional context | [ABS methodology and downloads](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24) |
-| Clean Energy Regulator (CER) NGER publications | Facility production, energy use, and Scope 1 and Scope 2 emissions | [CER reports and data](https://cer.gov.au/markets/reports-and-data) |
-| CER accredited power stations | Location, state, capacity, and renewable fuel source | [Historical renewable energy data](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data) |
-| OpenElectricity API v4 | Five-minute facility power, emissions, market price, and demand | [OpenElectricity API overview](https://docs.openelectricity.org.au/api-reference/overview/) |
-| OpenStreetMap | Interactive map tiles | [OpenStreetMap copyright and licence](https://www.openstreetmap.org/copyright) |
+The verified outcomes are summarised in [Key Results](#key-results). The validation evidence distinguishes reproduced baseline checkpoints from changes caused by the live OpenElectricity source.
 
-## Repository Structure
+## Use, Reproduce, and Verify
+
+### Repository Map
 
 ```text
 .
@@ -121,7 +126,7 @@ flowchart LR
 
 Reusable modules contain the tested logic, while the Notebooks present the steps in execution order. Builder scripts generate both streaming Notebooks deterministically so their code and documentation remain synchronized.
 
-## Local Setup
+### Local Environment
 
 Use Python 3.12, PostgreSQL 16, and PostGIS 3.6. From the repository root:
 
@@ -153,7 +158,7 @@ Create the dedicated database and project schema:
 
 The safety layer rejects every database except `australian_energy_portfolio`. DataFrame replacement is restricted to seven named tables inside `energy_core`.
 
-## Batch Pipeline
+### Batch Workflow
 
 Exact baseline reproduction requires two ignored, locally retained processed snapshots:
 
@@ -185,7 +190,7 @@ try {
 
 The controlled rebuild creates or refreshes the seven tables and facility metadata view in `energy_core` without dropping the database.
 
-## Streaming Pipeline
+### Streaming Workflow
 
 Normal execution validates sanitized test fixtures without requesting historical data or publishing MQTT messages:
 
@@ -208,7 +213,7 @@ try {
 
 Historical retrieval requires `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1` and a local API key. Replay requires `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1` plus explicit positive message and round limits. Without both limits, the replay does not start.
 
-## Interactive Dashboard
+### Dashboard Workflow
 
 Use two PowerShell windows with the same unique topic. Start the subscriber:
 
@@ -232,7 +237,7 @@ try {
 
 Check the message count, number of unique facilities, map markers, Power/Emissions control, region and fuel filters, market values, and popup content. Select **Stop Subscription** before closing the Notebook to release MQTT and database resources.
 
-## Validation
+### Verification
 
 Run the complete automated test suite and the evidence reconciliation script:
 
@@ -243,7 +248,7 @@ Run the complete automated test suite and the evidence reconciliation script:
 
 The default validation command does not enable the network smoke test, execute Notebooks, or permit table replacement. Optional live actions require explicit flags. [The validation report](docs/validation_report.md) records commands, checkpoints, Notebook results, and explained source differences.
 
-## Limitations
+## Limitations and Reproduction Boundaries
 
 - NGER and power-station matching produced zero exact and zero fallback matches; the 4,913-row result concatenates records rather than resolving shared facilities.
 - The final wide table mixes annual NGER rows with undated power-station rows and repeats state-year ABS context.
@@ -254,6 +259,10 @@ The default validation command does not enable the network smoke test, execute N
 - Jupyter Notebook 7 and jupyter-leaflet compatibility warnings appeared during the verified browser run, although the map interactions worked.
 
 [The evidence and reconstruction log](docs/reconstruction_log.md) records how the strict baseline was reproduced and lists potential improvements separately from the verified baseline claims.
+
+## Further Documentation
+
+See the [architecture details](docs/architecture.md), [data dictionary](docs/data_dictionary.md), [validation report](docs/validation_report.md), [reconstruction log](docs/reconstruction_log.md), and [local data storage rules](data/README.md) for supporting technical and reproduction details.
 
 ## Licensing
 
@@ -267,10 +276,6 @@ Third-party data and repository code have separate terms:
 
 The repository publishes no complete raw datasets, locally retained processed snapshots, API response caches, database dumps, or credentials.
 
-## Project Background
-
-This portfolio repository reconstructs and extends earlier collaborative academic work using public data, reproducible workflows, and additional validation safeguards.
-
 ---
 
 <a id="中文"></a>
@@ -280,36 +285,6 @@ This portfolio repository reconstructs and extends earlier collaborative academi
 这是一个整合澳大利亚区域、排放、电站和电力市场公开数据的端到端平台。项目包含经过测试的批处理管道、PostgreSQL/PostGIS 数据仓库、只有在显式开启并设置上限后才运行的消息队列遥测传输（MQTT）流程，以及交互式设施地图。仓库同时记录数据源变化、运行保护措施和分析局限。
 
 ![经过验证的交互式能源仪表板](docs/images/interactive_energy_dashboard.png)
-
-## 目录
-
-- [项目概述](#项目概述)
-- [核心成果](#核心成果)
-- [平台功能](#平台功能)
-- [系统架构](#系统架构)
-- [数据来源](#数据来源)
-- [仓库结构](#仓库结构)
-- [本地配置](#本地配置)
-- [批处理管道](#批处理管道)
-- [流式管道](#流式管道)
-- [交互式仪表板](#交互式仪表板)
-- [验证方法](#验证方法)
-- [局限性](#局限性)
-- [许可说明](#许可说明)
-- [项目背景](#项目背景)
-
-## 项目概述
-
-澳大利亚能源分析需要整合详细程度、格式和发布时间各不相同的数据集。本项目通过一套可审计流程，统一处理澳大利亚统计局（ABS）年度区域指标、国家温室气体与能源报告（NGER）设施数据、电站元数据，以及每五分钟记录一次的电力市场数据。
-
-仓库重点解决四个工程目标：
-
-1. 使批处理转换过程可复现、可测试；
-2. 将凭据保留在本地，并把数据库写入限制在专用数据库、schema 和指定数据表内；
-3. 网络访问和 MQTT 操作必须通过明确的命令或开关启动，并为 MQTT 发布设置正数的消息数量和重放轮数上限；
-4. 通过可核对的验证记录和交互式设施地图呈现结果。
-
-原始下载文件、生成数据集、仅供本地核验的基线资料、数据库转储、执行日志和凭据均不会进入版本控制。[本地数据存储规则](data/README.md)说明了各忽略目录的用途。
 
 ## 核心成果
 
@@ -332,7 +307,46 @@ This portfolio repository reconstructs and extends earlier collaborative academi
 
 OpenElectricity 流程会选择运行时状态为 `operating` 的设施。由于这一状态可能变化，后续重跑会报告当时的数据源版本，而不会补造记录来匹配已经过时的数量。
 
-## 平台功能
+## 目录
+
+- [项目范围与数据](#项目范围与数据)
+- [平台设计与实现](#平台设计与实现)
+- [成果与解释](#成果与解释)
+- [使用、复现与验证](#使用复现与验证)
+- [局限性与复现边界](#局限性与复现边界)
+- [扩展文档](#扩展文档)
+- [许可说明](#许可说明)
+
+## 项目范围与数据
+
+### 项目概述
+
+澳大利亚能源分析需要整合详细程度、格式和发布时间各不相同的数据集。本项目通过一套可审计流程，统一处理澳大利亚统计局（ABS）年度区域指标、国家温室气体与能源报告（NGER）设施数据、电站元数据，以及每五分钟记录一次的电力市场数据。
+
+仓库重点解决四个工程目标：
+
+1. 使批处理转换过程可复现、可测试；
+2. 将凭据保留在本地，并把数据库写入限制在专用数据库、schema 和指定数据表内；
+3. 网络访问和 MQTT 操作必须通过明确的命令或开关启动，并为 MQTT 发布设置正数的消息数量和重放轮数上限；
+4. 通过可核对的验证记录和交互式设施地图呈现结果。
+
+原始下载文件、生成数据集、仅供本地核验的基线资料、数据库转储、执行日志和凭据均不会进入版本控制。[本地数据存储规则](data/README.md)说明了各忽略目录的用途。
+
+### 数据来源
+
+| 数据源 | 在平台中的作用 | 官方来源 |
+| --- | --- | --- |
+| 澳大利亚统计局（ABS）Data by Region 2011–24 | 企业、就业、建筑和区域背景 | [ABS 方法与下载](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24) |
+| 清洁能源监管机构（CER）NGER 发布数据 | 设施生产、能源使用，以及范围一和范围二排放 | [CER 报告与数据](https://cer.gov.au/markets/reports-and-data) |
+| CER 认证电站 | 地址、州、容量和可再生燃料来源 | [历史可再生能源数据](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data) |
+| OpenElectricity API v4 | 五分钟频率的设施功率、排放、市场价格和需求 | [OpenElectricity API 概览](https://docs.openelectricity.org.au/api-reference/overview/) |
+| OpenStreetMap | 交互地图底图 | [OpenStreetMap 版权与许可](https://www.openstreetmap.org/copyright) |
+
+本作品集仓库基于早期协作完成的学术项目进行重建，并使用公开数据、可复现流程和额外的验证保护措施扩展原有方法。
+
+## 平台设计与实现
+
+### 平台功能
 
 平台由五个相互连接的组件构成：
 
@@ -344,7 +358,7 @@ OpenElectricity 流程会选择运行时状态为 `operating` 的设施。由于
 
 机器可读的验证摘要与面向读者的验证报告分别记录各组件的核验结果。本仓库不会重新分发仅在本地保留的处理结果或完整生成数据集。
 
-## 系统架构
+### 系统架构
 
 交互式仪表板同时使用两条数据路径：PostgreSQL 提供设施元数据，MQTT 提供最新的设施读数。
 
@@ -365,17 +379,13 @@ flowchart LR
 
 [架构说明](docs/architecture.md)介绍组件边界、数据流和运行安全；[数据字典](docs/data_dictionary.md)定义各数据集的详细程度、字段、几何对象和消息格式约定。
 
-## 数据来源
+## 成果与解释
 
-| 数据源 | 在平台中的作用 | 官方来源 |
-| --- | --- | --- |
-| 澳大利亚统计局（ABS）Data by Region 2011–24 | 企业、就业、建筑和区域背景 | [ABS 方法与下载](https://www.abs.gov.au/methodologies/data-region-methodology/2011-24) |
-| 清洁能源监管机构（CER）NGER 发布数据 | 设施生产、能源使用，以及范围一和范围二排放 | [CER 报告与数据](https://cer.gov.au/markets/reports-and-data) |
-| CER 认证电站 | 地址、州、容量和可再生燃料来源 | [历史可再生能源数据](https://cer.gov.au/markets/reports-and-data/large-scale-renewable-energy-data/historical-large-scale-renewable-energy-supply-data) |
-| OpenElectricity API v4 | 五分钟频率的设施功率、排放、市场价格和需求 | [OpenElectricity API 概览](https://docs.openelectricity.org.au/api-reference/overview/) |
-| OpenStreetMap | 交互地图底图 | [OpenStreetMap 版权与许可](https://www.openstreetmap.org/copyright) |
+已经核验的结果汇总在[核心成果](#核心成果)中。验证证据会区分已复现的历史基线检查点与实时 OpenElectricity 数据源变化造成的差异。
 
-## 仓库结构
+## 使用、复现与验证
+
+### 仓库导览
 
 ```text
 .
@@ -394,7 +404,7 @@ flowchart LR
 
 可复用模块保存经过测试的逻辑，Notebook 按执行顺序展示工作流程。构建脚本以确定方式生成两个流式 Notebook，确保其中的代码和说明保持同步。
 
-## 本地配置
+### 本地环境
 
 本地运行需要 Python 3.12、PostgreSQL 16 和 PostGIS 3.6。在仓库根目录执行：
 
@@ -426,7 +436,7 @@ MQTT_TOPIC=australian-energy/facility
 
 安全层会拒绝 `australian_energy_portfolio` 之外的数据库。DataFrame 替换仅允许写入 `energy_core` 内七个已命名的数据表。
 
-## 批处理管道
+### 批处理流程
 
 精确复现基线需要两个不会进入版本控制、仅在本地保留的处理结果：
 
@@ -458,7 +468,7 @@ try {
 
 受控重建会在 `energy_core` 中创建或刷新七张数据表和设施元数据视图，但不会删除数据库。
 
-## 流式管道
+### 流式处理流程
 
 正常执行只验证不含敏感信息的测试数据，不会请求历史数据，也不会发布 MQTT 消息：
 
@@ -481,7 +491,7 @@ try {
 
 历史数据获取需要设置 `ENERGY_PLATFORM_RUN_HISTORICAL_RETRIEVAL=1`，并在本地配置 API Key。数据重放需要设置 `ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY=1`，同时提供正数的消息数量和重放轮数上限；缺少任一上限时，重放不会启动。
 
-## 交互式仪表板
+### 仪表板操作
 
 使用两个 PowerShell 窗口，并保证主题完全相同。先启动订阅端：
 
@@ -505,7 +515,7 @@ try {
 
 检查消息数量、唯一设施数量、地图标记、Power/Emissions 切换控件、地区和燃料筛选器、市场数值以及弹窗内容。关闭 Notebook 前请点击 **Stop Subscription**，释放 MQTT 与数据库资源。
 
-## 验证方法
+### 验证流程
 
 运行完整的自动化测试套件和证据核对脚本：
 
@@ -516,7 +526,7 @@ try {
 
 默认验证命令不会启动网络冒烟测试，不会执行 Notebook，也不会允许替换数据库表。所有可选实时操作都需要显式开关。[验证报告](docs/validation_report.md)记录执行命令、检查点、Notebook 结果和已经解释的数据源差异。
 
-## 局限性
+## 局限性与复现边界
 
 - NGER 与电站匹配得到 0 个精确匹配和 0 个回退匹配；4,913 行结果只是把记录拼接在一起，并没有识别出两个来源中的同一设施。
 - 最终宽表混合了年度 NGER 记录与没有日期的电站记录，并重复州-年份层面的 ABS 背景信息。
@@ -527,6 +537,10 @@ try {
 - 已验证的浏览器运行中出现 Jupyter Notebook 7 与 jupyter-leaflet 兼容性警告，但地图交互仍然有效。
 
 [证据与重建日志](docs/reconstruction_log.md)记录严格基线的复现方式，并将可能的后续改进与已经验证的基线结论分开列出。
+
+## 扩展文档
+
+如需了解技术与复现细节，请阅读[架构说明](docs/architecture.md)、[数据字典](docs/data_dictionary.md)、[验证报告](docs/validation_report.md)、[重建日志](docs/reconstruction_log.md)和[本地数据存储规则](data/README.md)。
 
 ## 许可说明
 
@@ -539,7 +553,3 @@ try {
 - `LICENSE` 当前未授予开源代码许可；第三方复用仓库代码需要获得版权所有者许可。
 
 仓库不会发布完整原始数据集、仅在本地保留的处理结果、API 响应缓存、数据库转储或凭据。
-
-## 项目背景
-
-本作品集仓库基于早期协作完成的学术项目进行重建，并使用公开数据、可复现流程和额外的验证保护措施扩展原有方法。

@@ -77,6 +77,12 @@ def normalized_phrase_digests(text: str) -> set[str]:
     }
 
 
+def assert_headings_in_order(text: str, headings: tuple[str, ...]) -> None:
+    positions = [text.index(heading) for heading in headings]
+    assert positions == sorted(positions)
+    assert len(positions) == len(set(positions))
+
+
 def test_portfolio_package_root_uses_the_domain_name() -> None:
     project_root = Path(__file__).resolve().parents[1]
 
@@ -122,22 +128,6 @@ def test_public_readme_is_complete_bilingual_and_neutral() -> None:
     assert readme.count('<a id="english"></a>') == 1
     assert readme.count('<a id="中文"></a>') == 1
     assert english_anchor < chinese_anchor
-    for heading in (
-        "## Project Overview",
-        "## Key Results",
-        "## Platform Capabilities",
-        "## Validation",
-        "## Project Background",
-    ):
-        assert english_anchor < readme.index(heading) < chinese_anchor
-    for heading in (
-        "## 项目概述",
-        "## 核心成果",
-        "## 平台功能",
-        "## 验证方法",
-        "## 项目背景",
-    ):
-        assert readme.index(heading) > chinese_anchor
     assert "This portfolio repository reconstructs and extends" in readme
     assert "本作品集仓库基于早期协作完成的学术项目进行重建" in readme
 
@@ -164,6 +154,55 @@ def test_public_readme_is_complete_bilingual_and_neutral() -> None:
         "交互式设施地图",
     ):
         assert phrase in readme
+
+
+def test_public_readme_uses_the_approved_compact_information_architecture() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english = readme[english_anchor:chinese_anchor]
+    chinese = readme[chinese_anchor:]
+
+    assert_headings_in_order(english, (
+        "## Key Results",
+        "## Contents",
+        "## Project Scope and Data",
+        "## Platform Design and Implementation",
+        "## Outcomes and Interpretation",
+        "## Use, Reproduce, and Verify",
+        "## Limitations and Reproduction Boundaries",
+        "## Further Documentation",
+        "## Licensing",
+    ))
+    assert_headings_in_order(chinese, (
+        "## 核心成果",
+        "## 目录",
+        "## 项目范围与数据",
+        "## 平台设计与实现",
+        "## 成果与解释",
+        "## 使用、复现与验证",
+        "## 局限性与复现边界",
+        "## 扩展文档",
+        "## 许可说明",
+    ))
+    for obsolete in (
+        "## Project Background",
+        "## Repository Structure",
+        "## Local Setup",
+        "## Batch Pipeline",
+        "## Streaming Pipeline",
+        "## Interactive Dashboard",
+        "## Validation",
+        "## 项目背景",
+        "## 仓库结构",
+        "## 本地配置",
+        "## 批处理管道",
+        "## 流式管道",
+        "## 交互式仪表板",
+        "## 验证方法",
+    ):
+        assert obsolete not in readme
 
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
