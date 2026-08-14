@@ -133,15 +133,15 @@ Start with the least invasive path that answers your question. Commands appear o
 | Path | Scope | Network or database effect |
 | --- | --- | --- |
 | [Review committed evidence](#path-1--review-committed-evidence) | Inspect the public images, Notebooks, documentation, and dated validation evidence. | None |
-| [Safe local validation](#path-2--safe-local-validation) | Install the project, run tests, and regenerate a bounded evidence report. | No network smoke, Notebook execution, or table replacement; validation may attempt read-only database checks and rewrites the two validation documents. |
+| [Safe local validation](#path-2--safe-local-validation) | Install the project and run the documentation/privacy plus validation-orchestration contract tests. | No PostgreSQL connection, network access, Notebook execution, table replacement, or validation-report rewrite. |
 | [Public-source partial rerun](#path-3--public-source-and-bounded-streaming-workflow) | Reacquire ABS data, rerun the fixed OpenElectricity historical window against the provider's currently visible roster, and stop after a bounded Notebook 04 publisher smoke. | Controlled local file writes plus optional bounded HTTP/MQTT access; no database build or dashboard. |
-| [Strict historical baseline](#path-4--strict-historical-baseline) | Rebuild the dated batch/spatial baseline, then optionally run the dashboard after its metadata prerequisite is satisfied. | Requires local files that are not distributed in this repository; Notebook 03 replaces only seven allowlisted project tables after explicit opt-in. |
+| [Strict historical baseline](#path-4--strict-historical-baseline) | Rebuild the dated batch/spatial baseline, optionally run the dashboard, then run the complete database-backed verification. | Requires local files that are not distributed in this repository; Notebook 03 replaces only seven allowlisted project tables after explicit opt-in. |
 
 The public-source partial rerun and the strict historical baseline answer different questions. A public clone can rerun available source logic, but a public clone cannot reproduce the private historical snapshots or guarantee identical values from changing upstream sources.
 
 ### From Zero on Windows
 
-Use 64-bit Python 3.12. PostgreSQL 16 and PostGIS 3.6 are additionally required only for Path 4 and the dashboard. In PowerShell, clone the repository and create an isolated Python environment:
+Use 64-bit Python 3.12. Path 2 does not require PostgreSQL; Path 4, the complete test suite, the validation report, and the dashboard additionally require PostgreSQL 16 with PostGIS 3.6. In PowerShell, clone the repository and create an isolated Python environment:
 
 ```powershell
 git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git
@@ -159,6 +159,8 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 | `python.exe -m pip install -e ".[dev]"` | Installs the package and its test/Notebook tools into that environment. | Downloads packages when absent; success ends without an installation error. |
 | `Copy-Item .env.example .env` | Creates the ignored local configuration only when it does not already exist. | Writes `.env` once and never overwrites an existing file. |
 
+**Purpose:** create a clean local project environment. **Runs:** repository download, directory selection, virtual-environment creation, dependency installation, and safe configuration-template copying. **Cost or side effect:** network downloads plus local `.git/`, `.venv/`, and ignored `.env` files; no database or Notebook action. **Output:** an installed editable package in `.venv` and an optional new `.env` template copy. **Success check:** `.\.venv\Scripts\python.exe` exists, installation finishes without error, and an existing `.env` was not overwritten. **Supports:** all later local paths; it does not support analytical conclusions by itself.
+
 Use [`.env.example`](.env.example) only as the template for the ignored local `.env` copy. Keep `POSTGRES_DB=australian_energy_portfolio`; fill `POSTGRES_PASSWORD` locally for database work and `OPENELECTRICITY_API_KEY` locally for the provider-backed fixed-window request. The remaining variable names and safe placeholders are documented in the template. Never place a real password or API key in chat, screenshots, Notebook cells, terminal transcripts, or Git.
 
 ### Repository Map
@@ -169,8 +171,8 @@ Use [`.env.example`](.env.example) only as the template for the ignored local `.
 | [`notebooks/batch/`](notebooks/batch/) | ABS acquisition, facility baseline inspection, and spatial warehouse materialization. | Notebook 01 in Path 3; Notebooks 01–03 in Path 4. |
 | [`notebooks/streaming/`](notebooks/streaming/) | OpenElectricity materialization, MQTT publishing, and the interactive map. | Notebook 04 in Path 3; Notebook 05 only after the Path 4 metadata prerequisite. |
 | [`sql/`](sql/) | `energy_core` schema, PostGIS objects, and facility metadata view. | Path 4 database initialization and Notebook 03. |
-| [`scripts/`](scripts/) | Database setup, deterministic Notebook builders, and validation orchestration. | Validation in Path 2; database setup in Path 4. |
-| [`tests/`](tests/) | Unit, contract, privacy, database-safety, and regression checks. | Path 2 and the validation script. |
+| [`scripts/`](scripts/) | Database setup, deterministic Notebook builders, and validation orchestration. | Path 2 does not invoke these scripts; database setup and complete validation run in Path 4. |
+| [`tests/`](tests/) | Unit, contract, privacy, database-safety, and regression checks. | Two database-free files in Path 2; the complete suite only after Path 4. |
 | [`docs/`](docs/) | Architecture, data dictionary, dated evidence, reconstruction notes, and public images. | Path 1 and result interpretation. |
 | [`data/`](data/) | Ignored local downloads, caches, snapshots, and generated data. | Paths 3 and 4; follow the tracked storage guide. |
 
@@ -186,21 +188,13 @@ No setup is required. Start with the three figures and conclusions in [Outcomes 
 
 ### Path 2 — Safe Local Validation
 
-Run the finite automated suite first:
+Path 2 does not require PostgreSQL. It runs only two contract-focused files that do not call `run_validation.main`, open a database engine, execute a Notebook, or contact the network:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests\test_portfolio_naming.py tests\test_validation.py -q
 ```
 
-**Purpose:** catch transformation, schema, MQTT, dashboard, privacy, and safety regressions. **Runs:** the `tests/` suite with no Notebook execution or model training. **Cost or side effect:** CPU-only test work; configured database tests may read a dedicated local database, but the suite does not opt into table replacement or MQTT publishing. **Output:** a pytest pass/fail summary. **Success check:** the command exits with code 0 and no failures. **Supports:** confidence that the tested platform contracts still hold; it does not recreate historical datasets.
-
-Then run the evidence reconciliation command:
-
-```powershell
-.\.venv\Scripts\python.exe scripts\run_validation.py
-```
-
-**Purpose:** rerun ordered tests and reconcile available local artifacts against documented checkpoints. **Runs:** focused tests, the full finite suite, read-only evidence collection, and report rendering. **Cost or side effect:** no network smoke, Notebook execution, or table replacement by default; it may attempt read-only queries against `australian_energy_portfolio` and rewrites `docs/validation_report.md` plus `docs/validation_summary.json`. **Output:** a fresh local validation report with unavailable evidence marked `BLOCKED`. **Success check:** no stage is `FAILED`; missing private data may remain explicitly blocked. **Supports:** a dated statement about the evidence actually available in this run, not an inference from the committed snapshot.
+**Purpose:** validate README structure, bilingual command placement, relative links, privacy rules, validation data structures, and safety orchestration. **Runs:** `tests/test_portfolio_naming.py` and `tests/test_validation.py`; database calls inside the latter are replaced with local fakes. **Cost or side effect:** bounded CPU and filesystem reads only; no PostgreSQL, network, Notebook, project-table, or report-file side effect. **Output:** a pytest summary for these two files. **Success check:** the command exits with code 0 and no failures. **Supports:** confidence that the public documentation and validation control contracts are internally consistent; it does not validate the warehouse, full suite, or historical outputs.
 
 <a id="path-3--public-source-and-bounded-streaming-workflow"></a>
 
@@ -336,6 +330,24 @@ try {
 
 **Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the subscriber's exact topic. **Cost or side effect:** three public-broker messages and one local executed Notebook. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the committed dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
 
+#### Complete database-backed verification
+
+Run these commands only after Notebook 03 has rebuilt the warehouse. The full suite connects to local PostgreSQL and requires the verified 874-row `facility_metadata_mv`; it is not a Path 2 command.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**Purpose:** run every repository test against the completed local baseline. **Runs:** all files under `tests/`, including live PostgreSQL/PostGIS and dashboard metadata-view contracts. **Cost or side effect:** bounded CPU/filesystem work plus read-only connections to `australian_energy_portfolio`; it does not execute Notebooks or publish MQTT. **Output:** the full pytest pass/fail/skip summary. **Success check:** the command exits 0, the live 874-row metadata-view contract passes, and any skips are reviewed rather than silently treated as evidence. **Supports:** the complete tested code, database, and dashboard contracts for the prepared local baseline.
+
+Then generate a new evidence reconciliation report:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_validation.py
+```
+
+**Purpose:** reconcile the prepared local artifacts and database against the documented checkpoints. **Runs:** ordered focused stages, the complete pytest suite again, read-only checkpoint collection from local files/PostgreSQL, and Markdown/JSON report rendering. **Cost or side effect:** the default command connects to local PostgreSQL but does not enable network smoke, execute Notebooks, or replace tables; it rewrites `docs/validation_report.md` and `docs/validation_summary.json`. **Output:** a fresh dated validation report and machine-readable summary; unavailable optional evidence remains explicit. **Success check:** no stage is `FAILED`, the database/view checkpoints match, and every remaining `BLOCKED` or explained difference is read before citing the report. **Supports:** a dated statement about the evidence available in this completed local run, not an inference from the committed snapshot.
+
 ### Success Criteria and Evidence Map
 
 | Stage | Inspect after running | Successful observation | Conclusion supported |
@@ -345,7 +357,7 @@ try {
 | Spatial warehouse | `energy_core` plus `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | Seven tables and the metadata view exist; geometry checks pass. | The dedicated PostgreSQL/PostGIS warehouse was rebuilt. |
 | MQTT smoke | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | Exactly three publishes are acknowledged on the unique topic. | The bounded publisher works. |
 | Dashboard | Path 4 Notebook 05 and the [committed dashboard evidence](#streaming-and-dashboard-evidence) above | The verified 874-row metadata view loads before three messages become three markers; controls, filters, values, and popups respond. | The subscriber and interactive map work together after the warehouse prerequisite; Path 3 alone does not support this conclusion. |
-| Validation | [`docs/validation_report.md`](docs/validation_report.md) and [`docs/validation_summary.json`](docs/validation_summary.json) | No stage is `FAILED`; unavailable local-only evidence is identified rather than invented. | The report describes the tested evidence available to that run. |
+| Validation | Path 4 full-suite summary plus [`docs/validation_report.md`](docs/validation_report.md) and [`docs/validation_summary.json`](docs/validation_summary.json) | The PostgreSQL-backed 874-row view contract passes, no report stage is `FAILED`, and unavailable local-only evidence is identified rather than invented. | The complete prepared-baseline contracts pass, and the report describes only the evidence available to that run. |
 
 ## Limitations and Reproduction Boundaries
 
@@ -519,15 +531,15 @@ Notebook 05 通过 `dashboard` 验证传入消息，为每个设施保留最新�
 | 路径 | 可以完成什么 | 网络或数据库影响 |
 | --- | --- | --- |
 | [查看已提交证据](#路径-1查看已提交证据) | 阅读公开图片、Notebook、技术文档和带日期的验证证据。 | 无 |
-| [安全本地验证](#路径-2安全本地验证) | 安装项目，运行测试，并重新生成一份有明确边界的证据报告。 | 不启动网络冒烟、不执行 Notebook、不替换数据表；验证脚本可能尝试只读数据库检查，并重写两份验证文档。 |
+| [安全本地验证](#路径-2安全本地验证) | 安装项目，只运行文档/隐私与验证编排契约测试。 | 不连接 PostgreSQL，不访问网络，不执行 Notebook，不替换数据表，也不重写验证报告。 |
 | [公开源部分重跑](#路径-3公开源与有限流处理流程) | 重新获取 ABS，使用供应方当前可见名单重跑固定 OpenElectricity 历史窗口，并在有限 Notebook 04 发布端冒烟后停止。 | 受控的本地文件写入，以及可选的有限 HTTP/MQTT 访问；不构建数据库，也不启动地图。 |
-| [严格历史基线](#路径-4严格历史基线) | 重建带日期的批处理与空间基线；满足元数据前置条件后，可继续运行地图。 | 需要仓库未提供的本地文件；显式开启后，Notebook 03 只替换七张白名单项目表。 |
+| [严格历史基线](#路径-4严格历史基线) | 重建带日期的批处理与空间基线，可选运行地图，然后执行需要数据库的完整验证。 | 需要仓库未提供的本地文件；显式开启后，Notebook 03 只替换七张白名单项目表。 |
 
 “公开源部分重跑”与“严格历史基线”回答的是不同问题。公开代码可以重新运行仍可获得的数据源逻辑，但仅下载公开仓库无法复现未公开的历史快照，也无法保证会变化的上游数据仍产生完全相同的数值。
 
 ### Windows 从零准备
 
-需要 64 位 Python 3.12；只有路径 4 和交互地图额外需要 PostgreSQL 16 与 PostGIS 3.6。打开 PowerShell，依次克隆仓库并建立隔离环境：
+需要 64 位 Python 3.12。路径 2 不需要 PostgreSQL；路径 4、完整测试套件、验证报告和交互地图额外需要 PostgreSQL 16 与 PostGIS 3.6。打开 PowerShell，依次克隆仓库并建立隔离环境：
 
 ```powershell
 git clone https://github.com/S-Fisher-Yu/australian-energy-data-platform.git
@@ -545,6 +557,8 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 | `python.exe -m pip install -e ".[dev]"` | 在该环境中安装项目以及测试、Notebook 工具。 | 本地缺包时会下载依赖；无安装错误即成功。 |
 | `Copy-Item .env.example .env` | 仅在 `.env` 不存在时创建本地配置副本。 | 只写入一次，不会覆盖已有 `.env`。 |
 
+**用途：**建立干净的本地项目环境。**实际执行：**下载仓库、切换目录、创建虚拟环境、安装依赖，并安全复制配置模板。**成本或副作用：**网络下载以及本地 `.git/`、`.venv/` 和被忽略的 `.env` 文件；不操作数据库，也不执行 Notebook。**输出：**`.venv` 中以 editable 方式安装的项目，以及可能新建的 `.env` 模板副本。**成功检查：**存在 `.\.venv\Scripts\python.exe`，安装无报错，且已有 `.env` 没有被覆盖。**支持的结论：**为后续全部本地路径提供环境；它本身不支持任何分析结论。
+
 只编辑本地且已被忽略的 `.env` 副本；变量和安全占位符见 [`.env.example`](.env.example)。数据库工作必须保留 `POSTGRES_DB=australian_energy_portfolio` 并在本地填写 `POSTGRES_PASSWORD`；供应方固定历史窗口请求需要在本地填写 `OPENELECTRICITY_API_KEY`。不要把真实密码或 API Key 发到聊天、截图、Notebook 单元、终端记录或 Git 中。
 
 ### 仓库导览
@@ -555,8 +569,8 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 | [`notebooks/batch/`](notebooks/batch/) | ABS 获取、设施基线检查与空间仓库物化。 | 路径 3 使用 Notebook 01；路径 4 使用 Notebook 01–03。 |
 | [`notebooks/streaming/`](notebooks/streaming/) | OpenElectricity 物化、MQTT 发布与交互地图。 | 路径 3 使用 Notebook 04；满足路径 4 元数据前置条件后才能使用 Notebook 05。 |
 | [`sql/`](sql/) | `energy_core` schema、PostGIS 对象与设施元数据视图。 | 路径 4 的数据库初始化和 Notebook 03。 |
-| [`scripts/`](scripts/) | 数据库初始化、确定性 Notebook 构建器与验证编排。 | 路径 2 的验证，以及路径 4 的数据库准备。 |
-| [`tests/`](tests/) | 单元、契约、隐私、数据库安全与回归检查。 | 路径 2 和验证脚本。 |
+| [`scripts/`](scripts/) | 数据库初始化、确定性 Notebook 构建器与验证编排。 | 路径 2 不调用这些脚本；路径 4 执行数据库准备与完整验证。 |
+| [`tests/`](tests/) | 单元、契约、隐私、数据库安全与回归检查。 | 路径 2 只运行两个无数据库文件；完成路径 4 后才运行完整套件。 |
 | [`docs/`](docs/) | 架构、数据字典、带日期的证据、重建记录和公开图片。 | 路径 1 及结果解释。 |
 | [`data/`](data/) | 不提交的本地下载、缓存、快照和生成数据。 | 路径 3、4；须遵守其中的数据存储说明。 |
 
@@ -572,21 +586,13 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 ### 路径 2：安全本地验证
 
-先运行有限的自动化测试：
+路径 2 不需要 PostgreSQL。它只运行两个契约测试文件；这两个文件不会调用 `run_validation.main`、打开真实数据库 engine、执行 Notebook 或访问网络：
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests\test_portfolio_naming.py tests\test_validation.py -q
 ```
 
-**用途：**发现转换、schema、MQTT、地图、隐私和安全边界的回归。**实际执行：**运行 `tests/`，不执行 Notebook，也没有模型训练。**成本或副作用：**只消耗有限 CPU；配置了专用数据库时，部分测试可能只读访问数据库，但不会主动开启表替换或 MQTT 发布。**输出：**pytest 通过/失败摘要。**成功检查：**退出码为 0 且没有失败。**支持的结论：**经过测试的平台契约仍成立；它不会重建历史数据。
-
-再运行证据核对命令：
-
-```powershell
-.\.venv\Scripts\python.exe scripts\run_validation.py
-```
-
-**用途：**重新运行有序测试，并把当前本地可用证据与记录的检查点核对。**实际执行：**聚焦测试、完整有限测试、只读证据收集和报告生成。**成本或副作用：**默认不启动网络冒烟、不执行 Notebook、不允许替换数据表；可能只读查询 `australian_energy_portfolio`，并重写 `docs/validation_report.md` 与 `docs/validation_summary.json`。**输出：**新的本地验证报告，缺失证据会标记为 `BLOCKED`。**成功检查：**没有阶段标记为 `FAILED`；本地私有数据缺失可以明确保持为阻塞。**支持的结论：**报告只说明本次运行实际拿到的证据，不会沿用旧快照替本次运行下结论。
+**用途：**验证 README 结构、英中命令位置、相对链接、隐私规则，以及验证数据结构和安全编排。**实际执行：**`tests/test_portfolio_naming.py` 与 `tests/test_validation.py`；后者涉及的数据库调用均由本地 fake 替代。**成本或副作用：**仅有有限 CPU 和文件读取；不连接 PostgreSQL，不访问网络，不执行 Notebook，不操作项目表，也不改写报告文件。**输出：**这两个文件的 pytest 摘要。**成功检查：**退出码为 0 且没有失败。**支持的结论：**公开文档与验证控制契约在内部一致；它不能验证仓库、完整测试套件或历史输出。
 
 <a id="路径-3公开源与有限流处理流程"></a>
 
@@ -722,6 +728,24 @@ try {
 
 **用途：**用确定且很小的样本驱动已就绪的地图。**实际执行：**Notebook 04 的有限发布端向订阅端的同一 topic 发布。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**在元数据视图前置条件下，验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
 
+#### 需要数据库的完整验证
+
+只有 Notebook 03 已经重建仓库后，才能运行以下命令。完整测试套件会连接本地 PostgreSQL，并且需要经过验证的 874 行 `facility_metadata_mv`；它不属于路径 2。
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+**用途：**针对已经准备好的本地基线运行仓库全部测试。**实际执行：**`tests/` 下的所有文件，包括真实 PostgreSQL/PostGIS 和地图元数据视图契约。**成本或副作用：**有限 CPU/文件操作，以及对 `australian_energy_portfolio` 的只读连接；不执行 Notebook，也不发布 MQTT。**输出：**完整 pytest 的通过、失败和跳过摘要。**成功检查：**命令以 0 退出，真实 874 行元数据视图契约通过，并人工查看所有跳过项，而不是把它们默认为证据。**支持的结论：**在已准备本地基线下，完整代码、数据库与地图契约通过测试。
+
+随后生成新的证据核对报告：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\run_validation.py
+```
+
+**用途：**把已准备好的本地文件和数据库与文档检查点核对。**实际执行：**有序聚焦阶段、再次运行完整 pytest、从本地文件/PostgreSQL 收集只读检查点，并渲染 Markdown/JSON 报告。**成本或副作用：**默认命令会连接本地 PostgreSQL，但不会启动网络冒烟、执行 Notebook 或替换数据表；它会重写 `docs/validation_report.md` 和 `docs/validation_summary.json`。**输出：**新的带日期验证报告和机器可读摘要；缺失的可选证据仍会明确显示。**成功检查：**没有阶段为 `FAILED`，数据库/视图检查点一致，并在引用报告前阅读全部 `BLOCKED` 或已解释差异。**支持的结论：**只对这次已经完成的本地运行中实际可用的证据形成带日期结论，而不是从提交快照推断。
+
 ### 成功条件与证据定位
 
 | 阶段 | 运行后查看 | 成功现象 | 可以支持的结论 |
@@ -731,7 +755,7 @@ try {
 | 空间仓库 | `energy_core` 和 `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | 七张表和元数据视图存在，几何检查通过。 | 专用 PostgreSQL/PostGIS 仓库已重建。 |
 | MQTT 冒烟 | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | 唯一 topic 上固定三次发布均获确认。 | 有明确边界的发布端可用。 |
 | 交互地图 | 路径 4 的 Notebook 05 和上文[已提交的地图证据](#流处理与交互地图证据) | 先成功加载经过验证的 874 行元数据视图，再由三条消息形成三个标记；切换、筛选、数值与弹窗均响应。 | 满足仓库前置条件后，订阅端和交互地图可以协同工作；路径 3 单独不能支持该结论。 |
-| 验证 | [`docs/validation_report.md`](docs/validation_report.md) 与 [`docs/validation_summary.json`](docs/validation_summary.json) | 没有阶段为 `FAILED`；缺失的本地证据会明确标记，而不会被编造。 | 报告只描述该次运行实际可用且经过测试的证据。 |
+| 验证 | 路径 4 的完整测试摘要，以及 [`docs/validation_report.md`](docs/validation_report.md) 与 [`docs/validation_summary.json`](docs/validation_summary.json) | 依赖 PostgreSQL 的 874 行视图契约通过，没有报告阶段为 `FAILED`，并明确标记缺失的本地证据而不作编造。 | 已准备基线的完整契约通过；报告只描述该次运行实际可用且经过测试的证据。 |
 
 ## 局限性与复现边界
 

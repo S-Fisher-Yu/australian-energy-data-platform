@@ -103,6 +103,27 @@ def numbered_path_section(text: str, label: str) -> str:
     return text[match.start() :] if following == -1 else text[match.start() : following]
 
 
+def assert_each_powershell_block_has_explanation(
+    section: str, labels: tuple[str, ...]
+) -> None:
+    blocks = tuple(
+        re.finditer(r"```powershell\s*\n.*?\n```", section, flags=re.DOTALL)
+    )
+    assert blocks
+    for index, block in enumerate(blocks):
+        boundaries = [len(section)]
+        if index + 1 < len(blocks):
+            boundaries.append(blocks[index + 1].start())
+        next_h3 = re.search(r"^### [^#].*$", section[block.end() :], flags=re.MULTILINE)
+        if next_h3 is not None:
+            boundaries.append(block.end() + next_h3.start())
+        explanation = section[block.end() : min(boundaries)]
+        missing = [label for label in labels if label not in explanation]
+        assert missing == [], (
+            f"PowerShell block lacks explanation fields {missing}:\n{block.group(0)}"
+        )
+
+
 def assert_exact_h3_headings(text: str, headings: tuple[str, ...]) -> None:
     observed = tuple(re.findall(r"^### [^#].*$", text, flags=re.MULTILINE))
     assert observed == headings
@@ -129,6 +150,28 @@ def test_heading_contract_rejects_duplicate_and_extra_h2_headings() -> None:
         assert_exact_h2_headings("## One\n## One\n## Two\n", approved)
     with pytest.raises(AssertionError):
         assert_exact_h2_headings("## One\n## Extra\n## Two\n", approved)
+
+
+def test_powershell_explanation_contract_checks_every_block_independently() -> None:
+    labels = ("Purpose:", "Runs:", "Cost:", "Output:", "Success:", "Supports:")
+    broken = """### Example
+```powershell
+first-command
+```
+
+**Purpose:** first. **Runs:** first. **Cost:** none. **Output:** first.
+**Success:** zero. **Supports:** first.
+
+```powershell
+second-command
+```
+
+**Purpose:** second. **Runs:** second. **Cost:** none. **Output:** second.
+**Success:** zero.
+"""
+
+    with pytest.raises(AssertionError, match="Supports"):
+        assert_each_powershell_block_has_explanation(broken, labels)
 
 
 def test_portfolio_package_root_uses_the_domain_name() -> None:
@@ -457,8 +500,7 @@ def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> Non
 
     commands = {
         2: (
-            r".\.venv\Scripts\python.exe -m pytest -q",
-            r".\.venv\Scripts\python.exe scripts\run_validation.py",
+            r".\.venv\Scripts\python.exe -m pytest tests\test_portfolio_naming.py tests\test_validation.py -q",
         ),
         3: (
             "01_abs_business_data.ipynb",
@@ -476,6 +518,8 @@ def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> Non
             "ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT",
             "05_interactive_energy_dashboard.ipynb",
             "ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER",
+            r".\.venv\Scripts\python.exe -m pytest -q",
+            r".\.venv\Scripts\python.exe scripts\run_validation.py",
         ),
     }
     english_labels = (
@@ -498,10 +542,11 @@ def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> Non
         for value in required:
             assert value in english_paths[path_number]
             assert value in chinese_paths[path_number]
-        for label in english_labels:
-            assert label in english_paths[path_number]
-        for label in chinese_labels:
-            assert label in chinese_paths[path_number]
+
+    for section in (english_setup, *english_paths.values()):
+        assert_each_powershell_block_has_explanation(section, english_labels)
+    for section in (chinese_setup, *chinese_paths.values()):
+        assert_each_powershell_block_has_explanation(section, chinese_labels)
 
     for forbidden in (
         "05_interactive_energy_dashboard.ipynb",
@@ -510,6 +555,10 @@ def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> Non
     ):
         assert forbidden not in english_paths[3]
         assert forbidden not in chinese_paths[3]
+
+    for path2 in (english_paths[2], chinese_paths[2]):
+        assert r".\.venv\Scripts\python.exe -m pytest -q" not in path2
+        assert r".\.venv\Scripts\python.exe scripts\run_validation.py" not in path2
 
 
 def test_readme_relative_file_links_exist() -> None:
@@ -536,6 +585,10 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
 
     assert "public clone cannot reproduce the private historical snapshots" in english_use
     assert "仅下载公开仓库无法复现未公开的历史快照" in chinese_use
+    assert "Path 2 does not require PostgreSQL" in numbered_path_section(
+        english_use, "Path 2"
+    )
+    assert "路径 2 不需要 PostgreSQL" in numbered_path_section(chinese_use, "路径 2")
     assert "provider's currently visible `operating` roster" in english_path3
     assert "fixed historical window `[2026-05-01, 2026-05-08)`" in english_path3
     assert "供应方当前可见的 `operating` 名单" in chinese_path3
@@ -559,6 +612,20 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
     assert chinese_path4.index(chinese_prerequisite) < chinese_path4.index(
         "05_interactive_energy_dashboard.ipynb"
     )
+    for phrase in (
+        "The full suite connects to local PostgreSQL",
+        "requires the verified 874-row `facility_metadata_mv`",
+        "does not enable network smoke, execute Notebooks, or replace tables",
+        "rewrites `docs/validation_report.md` and `docs/validation_summary.json`",
+    ):
+        assert phrase in english_path4
+    for phrase in (
+        "完整测试套件会连接本地 PostgreSQL",
+        "需要经过验证的 874 行 `facility_metadata_mv`",
+        "不会启动网络冒烟、执行 Notebook 或替换数据表",
+        "会重写 `docs/validation_report.md` 和 `docs/validation_summary.json`",
+    ):
+        assert phrase in chinese_path4
 
 
 def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> None:
@@ -597,6 +664,11 @@ def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> N
     ):
         assert f"]({target})" in english_docs
         assert f"]({target})" in chinese_docs
+
+    assert "Path 2 does not invoke these scripts" in english_map
+    assert "database setup and complete validation run in Path 4" in english_map
+    assert "路径 2 不调用这些脚本" in chinese_map
+    assert "路径 4 执行数据库准备与完整验证" in chinese_map
 
     assert "private_guides" not in readme
     assert "interview" not in readme.lower()
