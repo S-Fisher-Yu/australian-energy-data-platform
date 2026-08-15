@@ -2,7 +2,7 @@
 
 Project: `Australian Energy Data Platform`
 
-Generated: `2026-08-10T12:29:05+00:00`
+Generated: `2026-08-15T00:20:43+00:00`
 
 Mode: `focused-tests + bounded-network-smoke + finite-notebooks`
 
@@ -12,16 +12,16 @@ The only checkpoint labels used are `MATCH`, `EXPLAINED DIFFERENCE`, and `BLOCKE
 
 | Stage | Status | Command | Result | Duration (s) |
 |---|---|---|---|---:|
-| `configuration` | COMPLETED | `python -m pytest tests/test_config.py -q` | 11 passed in 0.36s | 0.969 |
-| `batch_abs` | COMPLETED | `python -m pytest tests/test_abs_pipeline.py -q` | 10 passed in 0.64s | 1.297 |
-| `batch_facilities` | COMPLETED | `python -m pytest tests/test_facility_pipeline.py -q` | 12 passed in 0.67s | 1.281 |
-| `spatial_warehouse` | COMPLETED | `python -m pytest tests/test_integration_contracts.py -q` | 5 passed in 0.83s | 1.469 |
-| `postgresql_postgis` | COMPLETED | `python -m pytest tests/test_energy_core_schema.py -q` | 10 passed in 0.80s | 1.406 |
-| `openelectricity` | COMPLETED | `python -m pytest tests/test_openelectricity_pipeline.py -q` | 9 passed in 0.51s | 1.078 |
-| `mqtt_streaming` | COMPLETED | `python -m pytest tests/test_mqtt_publisher.py -q` | 10 passed in 0.49s | 1.078 |
-| `interactive_dashboard` | COMPLETED | `python -m pytest tests/test_dashboard.py -q` | 19 passed in 1.10s | 1.906 |
-| `bounded_e2e_smoke` | COMPLETED | `python scripts/run_validation.py --network-smoke` | 3 messages received and 3 active markers | 3.235 |
-| `post_rebuild_full_suite` | COMPLETED | `python -m pytest tests -q` | 98 passed in 3.78s | 5.063 |
+| `configuration` | COMPLETED | `python -m pytest tests/test_config.py -q` | 11 passed in 0.74s | 1.625 |
+| `batch_abs` | COMPLETED | `python -m pytest tests/test_abs_pipeline.py -q` | 10 passed in 1.34s | 2.281 |
+| `batch_facilities` | COMPLETED | `python -m pytest tests/test_facility_pipeline.py -q` | 12 passed in 1.40s | 2.375 |
+| `spatial_warehouse` | COMPLETED | `python -m pytest tests/test_integration_contracts.py -q` | 5 passed in 1.70s | 2.656 |
+| `postgresql_postgis` | COMPLETED | `python -m pytest tests/test_energy_core_schema.py -q` | 10 passed in 1.56s | 2.531 |
+| `openelectricity` | COMPLETED | `python -m pytest tests/test_openelectricity_pipeline.py -q` | 9 passed in 1.13s | 2.110 |
+| `mqtt_streaming` | COMPLETED | `python -m pytest tests/test_mqtt_publisher.py -q` | 11 passed in 1.04s | 1.968 |
+| `interactive_dashboard` | COMPLETED | `python -m pytest tests/test_dashboard.py -q` | 19 passed in 2.23s | 3.360 |
+| `bounded_e2e_smoke` | COMPLETED | `python scripts/run_validation.py --network-smoke` | 3 messages received and 3 active markers | 4.656 |
+| `post_rebuild_full_suite` | COMPLETED | `python -m pytest tests -q` | 125 passed in 8.57s | 10.157 |
 
 ## Submitted-versus-observed checkpoints
 

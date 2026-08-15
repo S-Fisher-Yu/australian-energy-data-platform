@@ -16,7 +16,7 @@ This project integrates Australian business, emissions, power-station, geospatia
 | Spatial warehouse | A 4,913-row analytical table with complete geometry coverage in the verified baseline. |
 | Streaming | A bounded smoke path published and received exactly three MQTT messages. |
 | Dashboard | Three active facility markers with metric switching, filters, market values, and popups. |
-| Validation | Generated 2026-08-10: 15 matched checkpoints and three explained source differences in the dated full-system snapshot. |
+| Validation | Latest successful committed candidate snapshot, generated 2026-08-15: 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. |
 
 ## Contents
 
@@ -122,7 +122,7 @@ The bounded end-to-end smoke path published and received exactly three MQTT mess
 
 ### Validation Evidence
 
-The [full validation report](docs/validation_report.md) is a dated evidence snapshot, not a claim about an unobserved current run. **Generated 2026-08-10**, it records 15 matched checkpoints, three explained source differences, no checks blocked by missing access, five Notebooks completed without error outputs, and a 98-test post-rebuild suite. Current local test counts are reported only when the tests are rerun; they are not inferred from this older snapshot.
+The [full validation report](docs/validation_report.md) is the latest successful committed candidate snapshot, generated 2026-08-15. It records 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. The 3 explained differences come from the documented OpenElectricity operating-roster drift; because upstream sources remain mutable, future reruns may differ again.
 
 ## Use, Reproduce, and Verify
 
@@ -414,7 +414,7 @@ The repository publishes no complete raw datasets, locally retained processed sn
 | 空间数据仓库 | 已验证基线中的 4,913 行记录均具有非空几何对象。 |
 | 流式消息 | 有限冒烟路径固定发布并接收三条 MQTT 消息。 |
 | 交互地图 | 显示三个活动设施标记，并支持指标切换、筛选、市场数值和弹窗。 |
-| 验证 | 完整系统快照生成于 2026-08-10，记录 15 个一致检查点和 3 个已解释的数据源差异。 |
+| 验证 | 当前提交候选中最新一次成功验证的证据快照生成于 2026-08-15：15 个一致检查点、3 个已解释的数据源差异、0 个阻塞检查、5 个完成的 Notebook，以及重建后通过的 125 项测试。 |
 
 ## 目录
 
@@ -520,7 +520,7 @@ Notebook 05 通过 `dashboard` 验证传入消息，为每个设施保留最新�
 
 ### 验证证据
 
-[完整验证报告](docs/validation_report.md)是一份带日期的证据快照，并不代表未经执行的当前结果。报告生成于 2026-08-10，记录 15 个一致检查点、3 个已解释的数据源差异、0 个因缺少访问权限而阻塞的检查、五个无错误输出的 Notebook，以及重建后通过的 98 项测试。本地当前测试数量只有在重新运行测试后才会报告，不会从这份较早快照中推断。
+[完整验证报告](docs/validation_report.md)是当前提交候选中最新一次成功验证的证据快照，生成于 2026-08-15。它记录 15 个一致检查点、3 个已解释的数据源差异、0 个阻塞检查、5 个完成的 Notebook，以及重建后通过的 125 项测试。3 个已解释差异均来自已记录的 OpenElectricity 在运设施名单漂移；由于上游来源仍会变化，未来重跑结果仍可能不同。
 
 ## 使用、复现与验证
 

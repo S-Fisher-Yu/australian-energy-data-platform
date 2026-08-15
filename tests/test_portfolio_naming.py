@@ -440,9 +440,6 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     for phrase in (
         "4,913 × 155",
         "4,913 / 4,913",
-        "15 matched checkpoints",
-        "three explained source differences",
-        "Generated 2026-08-10",
         "exactly three MQTT messages",
         "three active facility markers",
     ):
@@ -450,9 +447,6 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     for phrase in (
         "4,913 × 155",
         "4,913 / 4,913",
-        "15 个一致检查点",
-        "3 个已解释的数据源差异",
-        "生成于 2026-08-10",
         "固定三条 MQTT 消息",
         "三个活动设施标记",
     ):
@@ -462,6 +456,96 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
     assert "submitted headers and columns" not in english_design
     assert "规范源工作簿的表头和字段名称" in chinese_design
     assert "4,913 行记录均具有非空几何对象" in chinese_key_results
+
+
+def test_readme_validation_evidence_matches_the_committed_summary() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    summary = json.loads(
+        (project_root / "docs" / "validation_summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    generated_date = summary["generated_at"].split("T", 1)[0]
+    checkpoint_counts = {
+        status: sum(item["status"] == status for item in summary["checkpoints"])
+        for status in (
+            "MATCH",
+            "EXPLAINED DIFFERENCE",
+            "BLOCKED BY MISSING ACCESS",
+        )
+    }
+    explained_checkpoints = [
+        item
+        for item in summary["checkpoints"]
+        if item["status"] == "EXPLAINED DIFFERENCE"
+    ]
+    assert explained_checkpoints
+    assert all(
+        "operating roster" in item["note"]
+        and "facility statuses changed" in item["note"]
+        for item in explained_checkpoints
+    )
+    completed_notebooks = sum(
+        notebook["status"] == "COMPLETED" and notebook["error_outputs"] == 0
+        for notebook in summary["notebooks"]
+    )
+    post_rebuild = next(
+        stage
+        for stage in summary["stages"]
+        if stage["name"] == "post_rebuild_full_suite"
+    )
+    passed_match = re.fullmatch(r"(\d+) passed in [0-9.]+s", post_rebuild["detail"])
+    assert passed_match is not None
+    passed_tests = int(passed_match.group(1))
+    assert all(stage["status"] != "FAILED" for stage in summary["stages"])
+    assert completed_notebooks == len(summary["notebooks"])
+
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english = readme[english_anchor:chinese_anchor]
+    chinese = readme[chinese_anchor:]
+    english_key_results = h2_section(english, "Key Results")
+    english_outcomes = h2_section(english, "Outcomes and Interpretation")
+    chinese_key_results = h2_section(chinese, "核心成果")
+    chinese_outcomes = h2_section(chinese, "成果与解释")
+
+    english_facts = (
+        f"generated {generated_date}",
+        f"{checkpoint_counts['MATCH']} matched checkpoints",
+        f"{checkpoint_counts['EXPLAINED DIFFERENCE']} explained source differences",
+        f"{checkpoint_counts['BLOCKED BY MISSING ACCESS']} blocked checks",
+        f"{completed_notebooks} completed Notebooks",
+        f"{passed_tests} passed post-rebuild tests",
+    )
+    chinese_facts = (
+        f"生成于 {generated_date}",
+        f"{checkpoint_counts['MATCH']} 个一致检查点",
+        f"{checkpoint_counts['EXPLAINED DIFFERENCE']} 个已解释的数据源差异",
+        f"{checkpoint_counts['BLOCKED BY MISSING ACCESS']} 个阻塞检查",
+        f"{completed_notebooks} 个完成的 Notebook",
+        f"重建后通过的 {passed_tests} 项测试",
+    )
+    for fact in english_facts:
+        assert fact in english_key_results
+        assert fact in english_outcomes
+    for fact in chinese_facts:
+        assert fact in chinese_key_results
+        assert fact in chinese_outcomes
+
+    assert "latest successful committed candidate snapshot" in english_outcomes
+    assert "unobserved current run" not in english_outcomes
+    assert "older snapshot" not in english_outcomes
+    assert "future reruns may differ again" in english_outcomes
+    assert "3 explained differences come from the documented" in english_outcomes
+    assert "operating-roster drift" in english_outcomes
+
+    assert "当前提交候选中最新一次成功验证的证据快照" in chinese_outcomes
+    assert "未经执行的当前结果" not in chinese_outcomes
+    assert "较早快照" not in chinese_outcomes
+    assert "未来重跑结果仍可能不同" in chinese_outcomes
+    assert "3 个已解释差异均来自已记录的" in chinese_outcomes
+    assert "在运设施名单漂移" in chinese_outcomes
 
 
 def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> None:
