@@ -883,7 +883,23 @@ def test_public_narrative_omits_non_project_provenance() -> None:
         if forbidden.search(path.read_text(encoding="utf-8"))
     }
 
-    for path in sorted((project_root / "notebooks").glob("**/*.ipynb")):
+    git_safe_directory = project_root.resolve().as_posix()
+    tracked_notebooks = subprocess.run(
+        [
+            "git",
+            "-c",
+            f"safe.directory={git_safe_directory}",
+            "ls-files",
+            "--",
+            "notebooks/**/*.ipynb",
+        ],
+        cwd=project_root,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+    for relative in tracked_notebooks.stdout.splitlines():
+        path = project_root / relative
         notebook = json.loads(path.read_text(encoding="utf-8"))
         markdown = "\n".join(
             "".join(cell.get("source", []))
