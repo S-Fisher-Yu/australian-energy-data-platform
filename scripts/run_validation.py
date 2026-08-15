@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
@@ -42,6 +43,7 @@ MATCH = "MATCH"
 EXPLAINED_DIFFERENCE = "EXPLAINED DIFFERENCE"
 BLOCKED = "BLOCKED BY MISSING ACCESS"
 PROJECT_NAME = "Australian Energy Data Platform"
+VALIDATION_ADVISORY_LOCK_KEY = 533920260815
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,39 @@ SPATIAL_NOTEBOOK_REQUIRED_INPUTS = (
     "abs_table1_cleaned.csv",
     "abs_table2_cleaned.csv",
 )
+
+
+@contextmanager
+def validation_run_lock(settings: Settings):
+    """Hold one database-scoped lock for the complete validation lifecycle."""
+    engine = connect_project_database(settings)
+    connection = None
+    acquired = False
+    try:
+        verify_project_connection(engine)
+        connection = engine.connect()
+        acquired = bool(
+            connection.execute(
+                text("SELECT pg_try_advisory_lock(:lock_key)"),
+                {"lock_key": VALIDATION_ADVISORY_LOCK_KEY},
+            ).scalar_one()
+        )
+        if not acquired:
+            raise RuntimeError(
+                "another validation run is already active for this project"
+            )
+        yield
+    finally:
+        if connection is not None:
+            try:
+                if acquired:
+                    connection.execute(
+                        text("SELECT pg_advisory_unlock(:lock_key)"),
+                        {"lock_key": VALIDATION_ADVISORY_LOCK_KEY},
+                    )
+            finally:
+                connection.close()
+        engine.dispose()
 
 
 @dataclass(frozen=True)
@@ -908,7 +943,10 @@ def _validation_output_paths(
             project_root
             / "logs"
             / "validation_failed"
-            / generated_at.strftime("%Y%m%dT%H%M%SZ")
+            / (
+                generated_at.strftime("%Y%m%dT%H%M%SZ")
+                + f"-{uuid.uuid4().hex[:12]}"
+            )
         )
     else:
         run_directory = project_root / "docs"
@@ -943,11 +981,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    project_root = Path(__file__).resolve().parents[1]
-    settings = Settings.from_env(project_root / ".env")
-
+def _run_validation(args, project_root: Path, settings: Settings) -> int:
     stages = () if args.skip_tests else run_test_stages(project_root)
     smoke_evidence: dict[str, int] | None = None
     smoke_note = "bounded network smoke was not enabled"
@@ -1049,6 +1083,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     )
     return 1 if failed else 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    project_root = Path(__file__).resolve().parents[1]
+    settings = Settings.from_env(project_root / ".env")
+    with validation_run_lock(settings):
+        return _run_validation(args, project_root, settings)
 
 
 if __name__ == "__main__":

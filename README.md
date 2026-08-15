@@ -346,7 +346,7 @@ Then generate a new evidence reconciliation report:
 .\.venv\Scripts\python.exe scripts\run_validation.py
 ```
 
-**Purpose:** reconcile the prepared local artifacts and database against the documented checkpoints. **Runs:** ordered focused stages, the complete pytest suite again, read-only checkpoint collection from local files/PostgreSQL, and Markdown/JSON report rendering. **Cost or side effect:** the default command connects to local PostgreSQL but does not enable network smoke, execute Notebooks, or replace tables; a successful run rewrites `docs/validation_report.md` and `docs/validation_summary.json`; a failed run preserves those public files and writes diagnostics under ignored `logs/validation_failed/`. **Output:** a fresh dated validation report and machine-readable summary; unavailable optional evidence remains explicit. **Success check:** no stage is `FAILED`, the database/view checkpoints match, and every remaining `BLOCKED` or explained difference is read before citing the report. **Supports:** a dated statement about the evidence available in this completed local run, not an inference from the committed snapshot.
+**Purpose:** reconcile the prepared local artifacts and database against the documented checkpoints. **Runs:** ordered focused stages, the complete pytest suite again, read-only checkpoint collection from local files/PostgreSQL, and Markdown/JSON report rendering. **Cost or side effect:** the default command connects to local PostgreSQL but does not enable network smoke, execute Notebooks, or replace tables; a successful run rewrites `docs/validation_report.md` and `docs/validation_summary.json`; only a failed run that reaches summary rendering writes diagnostics under ignored `logs/validation_failed/` while preserving those public files. Configuration loading, lock acquisition, or an unrecoverable startup error can exit earlier; use the terminal error as the diagnostic source. **Output:** a fresh dated validation report and machine-readable summary; unavailable optional evidence remains explicit. **Success check:** no stage is `FAILED`, the database/view checkpoints match, and every remaining `BLOCKED` or explained difference is read before citing the report. **Supports:** a dated statement about the evidence available in this completed local run, not an inference from the committed snapshot.
 
 ### Success Criteria and Evidence Map
 
@@ -744,7 +744,7 @@ try {
 .\.venv\Scripts\python.exe scripts\run_validation.py
 ```
 
-**用途：**把已准备好的本地文件和数据库与文档检查点核对。**实际执行：**有序聚焦阶段、再次运行完整 pytest、从本地文件/PostgreSQL 收集只读检查点，并渲染 Markdown/JSON 报告。**成本或副作用：**默认命令会连接本地 PostgreSQL，但不会启动网络冒烟、执行 Notebook 或替换数据表；成功运行才会重写 `docs/validation_report.md` 和 `docs/validation_summary.json`；失败运行会保留这些公开文件，并把诊断写入已忽略的 `logs/validation_failed/`。**输出：**新的带日期验证报告和机器可读摘要；缺失的可选证据仍会明确显示。**成功检查：**没有阶段为 `FAILED`，数据库/视图检查点一致，并在引用报告前阅读全部 `BLOCKED` 或已解释差异。**支持的结论：**只对这次已经完成的本地运行中实际可用的证据形成带日期结论，而不是从提交快照推断。
+**用途：**把已准备好的本地文件和数据库与文档检查点核对。**实际执行：**有序聚焦阶段、再次运行完整 pytest、从本地文件/PostgreSQL 收集只读检查点，并渲染 Markdown/JSON 报告。**成本或副作用：**默认命令会连接本地 PostgreSQL，但不会启动网络冒烟、执行 Notebook 或替换数据表；成功运行才会重写 `docs/validation_report.md` 和 `docs/validation_summary.json`；只有进入汇总渲染阶段的失败运行才会把诊断写入已忽略的 `logs/validation_failed/`，同时保留这些公开文件。配置加载、运行锁获取或不可恢复的启动错误可能在此之前退出；此时以终端错误作为诊断来源。**输出：**新的带日期验证报告和机器可读摘要；缺失的可选证据仍会明确显示。**成功检查：**没有阶段为 `FAILED`，数据库/视图检查点一致，并在引用报告前阅读全部 `BLOCKED` 或已解释差异。**支持的结论：**只对这次已经完成的本地运行中实际可用的证据形成带日期结论，而不是从提交快照推断。
 
 ### 成功条件与证据定位
 

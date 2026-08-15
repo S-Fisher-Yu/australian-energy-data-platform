@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -288,11 +289,10 @@ def test_notebook_preserves_baseline_but_disables_network_actions_by_default() -
     assert "enabled=RUN_CONTINUOUS_REPLAY" in source
 
 
-def test_streaming_notebook_uses_the_runtime_mqtt_base_topic() -> None:
+def test_streaming_notebook_config_uses_and_validates_the_runtime_mqtt_topic(
+    monkeypatch,
+) -> None:
     project_root = Path(__file__).resolve().parents[1]
-    builder = (
-        project_root / "scripts" / "build_openelectricity_stream_notebook.py"
-    ).read_text(encoding="utf-8")
     notebook = json.loads(
         (
             project_root
@@ -301,14 +301,34 @@ def test_streaming_notebook_uses_the_runtime_mqtt_base_topic() -> None:
             / "04_openelectricity_stream.ipynb"
         ).read_text(encoding="utf-8")
     )
-    notebook_source = "\n".join(
-        "".join(cell.get("source", [])) for cell in notebook["cells"]
+    configuration_cell = next(
+        "".join(cell.get("source", []))
+        for cell in notebook["cells"]
+        if cell.get("cell_type") == "code"
+        and "MQTT_SMOKE_TOPIC_OVERRIDE =" in "".join(cell.get("source", []))
     )
-    expected = (
-        'MQTT_TOPIC = os.getenv(\n'
-        '    "MQTT_TOPIC", "australian-energy/facility"\n'
-        ").strip()"
+    pure_configuration = configuration_cell.split("\nhistorical_csv =", 1)[0]
+
+    monkeypatch.setenv("MQTT_TOPIC", "portfolio/custom-energy")
+    monkeypatch.setenv(
+        "ENERGY_PLATFORM_MQTT_SMOKE_TOPIC",
+        "portfolio/custom-energy/smoke/controlled",
+    )
+    monkeypatch.setenv("ENERGY_PLATFORM_RUN_MQTT_SMOKE", "1")
+    monkeypatch.setenv("ENERGY_PLATFORM_RUN_CONTINUOUS_REPLAY", "0")
+    monkeypatch.delenv("ENERGY_PLATFORM_REPLAY_MAX_MESSAGES", raising=False)
+    monkeypatch.delenv("ENERGY_PLATFORM_REPLAY_MAX_ROUNDS", raising=False)
+    namespace = {"os": os}
+    exec(pure_configuration, namespace)
+
+    assert namespace["MQTT_TOPIC"] == "portfolio/custom-energy"
+    assert namespace["MQTT_SMOKE_TOPIC_OVERRIDE"] == (
+        "portfolio/custom-energy/smoke/controlled"
     )
 
-    assert expected in builder
-    assert expected in notebook_source
+    monkeypatch.setenv(
+        "ENERGY_PLATFORM_MQTT_SMOKE_TOPIC",
+        "australian-energy/facility/smoke/wrong-base",
+    )
+    with pytest.raises(RuntimeError, match="base /smoke/ namespace"):
+        exec(pure_configuration, {"os": os})

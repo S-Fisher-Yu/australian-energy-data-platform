@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -111,6 +112,128 @@ def test_full_suite_subprocess_uses_project_scoped_pytest_temp(
     assert result.command == ("python", "-m", "pytest", "tests", "-q")
 
 
+def test_validation_advisory_lock_unlocks_when_the_body_fails(
+    monkeypatch,
+) -> None:
+    import scripts.run_validation as validation
+
+    statements: list[tuple[str, dict[str, int]]] = []
+
+    class Result:
+        def __init__(self, value):
+            self.value = value
+
+        def scalar_one(self):
+            return self.value
+
+    class Connection:
+        closed = False
+
+        def execute(self, statement, parameters):
+            sql = str(statement)
+            statements.append((sql, parameters))
+            return Result("pg_try_advisory_lock" in sql)
+
+        def close(self):
+            self.closed = True
+
+    class Engine:
+        disposed = False
+
+        def __init__(self):
+            self.connection = Connection()
+
+        def connect(self):
+            return self.connection
+
+        def dispose(self):
+            self.disposed = True
+
+    engine = Engine()
+    verified: list[object] = []
+    monkeypatch.setattr(validation, "connect_project_database", lambda settings: engine)
+    monkeypatch.setattr(validation, "verify_project_connection", verified.append)
+
+    with pytest.raises(ValueError, match="body failed"):
+        with validation.validation_run_lock(object()):
+            raise ValueError("body failed")
+
+    assert verified == [engine]
+    assert [sql for sql, _ in statements] == [
+        "SELECT pg_try_advisory_lock(:lock_key)",
+        "SELECT pg_advisory_unlock(:lock_key)",
+    ]
+    assert statements[0][1] == statements[1][1]
+    assert engine.connection.closed is True
+    assert engine.disposed is True
+
+
+def test_validation_advisory_lock_denies_a_concurrent_run(monkeypatch) -> None:
+    import scripts.run_validation as validation
+
+    statements: list[str] = []
+
+    class Result:
+        def scalar_one(self):
+            return False
+
+    class Connection:
+        closed = False
+
+        def execute(self, statement, parameters):
+            statements.append(str(statement))
+            return Result()
+
+        def close(self):
+            self.closed = True
+
+    class Engine:
+        disposed = False
+
+        def __init__(self):
+            self.connection = Connection()
+
+        def connect(self):
+            return self.connection
+
+        def dispose(self):
+            self.disposed = True
+
+    engine = Engine()
+    monkeypatch.setattr(validation, "connect_project_database", lambda settings: engine)
+    monkeypatch.setattr(validation, "verify_project_connection", lambda engine: None)
+
+    with pytest.raises(RuntimeError, match="validation run is already active"):
+        with validation.validation_run_lock(object()):
+            raise AssertionError("concurrent run entered the protected body")
+
+    assert statements == ["SELECT pg_try_advisory_lock(:lock_key)"]
+    assert engine.connection.closed is True
+    assert engine.disposed is True
+
+
+def test_failed_validation_output_directories_have_collision_safe_suffixes(
+    tmp_path,
+) -> None:
+    import scripts.run_validation as validation
+
+    summary = ValidationSummary(
+        generated_at="2026-08-08T00:00:00+00:00",
+        project=PROJECT_NAME,
+        mode="focused-tests",
+        stages=(),
+        checkpoints=(),
+        notebooks=(),
+    )
+
+    first = validation._validation_output_paths(tmp_path, summary, failed=True)
+    second = validation._validation_output_paths(tmp_path, summary, failed=True)
+
+    assert first[0].parent != second[0].parent
+    assert first[0].parent.name.startswith("20260808T000000Z-")
+    assert second[0].parent.name.startswith("20260808T000000Z-")
+
+
 def test_validation_uses_the_portfolio_identity_and_notebook_paths() -> None:
     assert PROJECT_NAME == "Australian Energy Data Platform"
     assert NOTEBOOK_ORDER == (
@@ -216,6 +339,10 @@ def test_failed_validation_preserves_public_snapshot_and_writes_ignored_evidence
         detail="1 passed",
     )
 
+    @contextmanager
+    def unlocked(settings):
+        yield
+
     monkeypatch.setattr(
         validation,
         "__file__",
@@ -226,6 +353,7 @@ def test_failed_validation_preserves_public_snapshot_and_writes_ignored_evidence
         "from_env",
         classmethod(lambda cls, path: object()),
     )
+    monkeypatch.setattr(validation, "validation_run_lock", unlocked)
     monkeypatch.setattr(validation, "run_test_stages", lambda root: (failed_stage,))
     monkeypatch.setattr(
         validation, "run_full_suite_stage", lambda root: completed_stage
@@ -253,6 +381,73 @@ def test_failed_validation_preserves_public_snapshot_and_writes_ignored_evidence
     assert (runs[0] / "validation_report.md").is_file()
 
 
+def test_main_holds_the_validation_lock_through_output_rendering(
+    monkeypatch, tmp_path
+) -> None:
+    import scripts.run_validation as validation
+
+    project_root = tmp_path / "project"
+    (project_root / "scripts").mkdir(parents=True)
+    events: list[str] = []
+    completed_stage = StageResult(
+        name="configuration",
+        command=("python", "-m", "pytest"),
+        status="COMPLETED",
+        return_code=0,
+        duration_seconds=0.1,
+        detail="1 passed",
+    )
+
+    @contextmanager
+    def validation_lock(settings):
+        events.append("lock-enter")
+        yield
+        events.append("lock-exit")
+
+    monkeypatch.setattr(
+        validation,
+        "__file__",
+        str(project_root / "scripts" / "run_validation.py"),
+    )
+    monkeypatch.setattr(
+        validation.Settings,
+        "from_env",
+        classmethod(lambda cls, path: object()),
+    )
+    monkeypatch.setattr(
+        validation, "validation_run_lock", validation_lock, raising=False
+    )
+    monkeypatch.setattr(
+        validation,
+        "run_test_stages",
+        lambda root: events.append("focused-tests") or (completed_stage,),
+    )
+    monkeypatch.setattr(
+        validation,
+        "run_full_suite_stage",
+        lambda root: events.append("full-suite") or completed_stage,
+    )
+    monkeypatch.setattr(
+        validation,
+        "collect_checkpoints",
+        lambda root, settings, **kwargs: (),
+    )
+    monkeypatch.setattr(
+        validation,
+        "write_validation_outputs",
+        lambda *args: events.append("write-outputs"),
+    )
+
+    assert validation.main([]) == 0
+    assert events == [
+        "lock-enter",
+        "focused-tests",
+        "full-suite",
+        "write-outputs",
+        "lock-exit",
+    ]
+
+
 def test_public_notebooks_do_not_embed_user_specific_paths() -> None:
     project_root = Path(__file__).resolve().parents[1]
     notebooks = sorted((project_root / "notebooks").glob("**/*.ipynb"))
@@ -276,6 +471,7 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
     captured_environment: dict[str, str] = {}
+    restored: list[tuple[Path, object]] = []
     data_dir = tmp_path / "data" / "processed" / "batch"
     data_dir.mkdir(parents=True)
     for name in (
@@ -299,6 +495,11 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
         "_drop_energy_core_facility_metadata_view_for_rebuild",
         lambda settings: True,
     )
+    monkeypatch.setattr(
+        validation,
+        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
+        lambda root, settings: restored.append((root, settings)),
+    )
     monkeypatch.setattr(validation.subprocess, "run", run_notebook)
 
     results = validation.run_finite_notebooks(
@@ -310,15 +511,35 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     assert captured_environment["ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT"] == "1"
     assert results[0].status == "COMPLETED"
+    assert restored == []
 
 
-def test_missing_spatial_inputs_do_not_drop_the_metadata_view(
-    monkeypatch, tmp_path
+@pytest.mark.parametrize(
+    "missing_name",
+    (
+        "NGER_FINAL.csv",
+        "PS_FINAL.csv",
+        "abs_table1_cleaned.csv",
+        "abs_table2_cleaned.csv",
+    ),
+)
+def test_each_missing_spatial_input_prevents_the_metadata_view_drop(
+    monkeypatch, tmp_path, missing_name
 ) -> None:
     import scripts.run_validation as validation
 
     notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
     drops: list[object] = []
+    data_dir = tmp_path / "data" / "processed" / "batch"
+    data_dir.mkdir(parents=True)
+    for name in (
+        "NGER_FINAL.csv",
+        "PS_FINAL.csv",
+        "abs_table1_cleaned.csv",
+        "abs_table2_cleaned.csv",
+    ):
+        if name != missing_name:
+            (data_dir / name).write_text("fixture", encoding="utf-8")
 
     monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
     monkeypatch.setattr(
@@ -343,8 +564,7 @@ def test_missing_spatial_inputs_do_not_drop_the_metadata_view(
 
     assert drops == []
     assert results[0].status == "FAILED"
-    assert "NGER_FINAL.csv" in results[0].note
-    assert "PS_FINAL.csv" in results[0].note
+    assert missing_name in results[0].note
 
 
 def test_failed_spatial_notebook_restores_the_dropped_metadata_view(

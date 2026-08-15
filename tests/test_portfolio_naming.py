@@ -619,8 +619,10 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
         "does not enable network smoke, execute Notebooks, or replace tables",
         "a successful run rewrites `docs/validation_report.md` and "
         "`docs/validation_summary.json`",
-        "a failed run preserves those public files and writes diagnostics under "
-        "ignored `logs/validation_failed/`",
+        "only a failed run that reaches summary rendering writes diagnostics under "
+        "ignored `logs/validation_failed/` while preserving those public files",
+        "Configuration loading, lock acquisition, or an unrecoverable startup error "
+        "can exit earlier; use the terminal error as the diagnostic source",
     ):
         assert phrase in english_path4
     for phrase in (
@@ -629,8 +631,10 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
         "不会启动网络冒烟、执行 Notebook 或替换数据表",
         "成功运行才会重写 `docs/validation_report.md` 和 "
         "`docs/validation_summary.json`",
-        "失败运行会保留这些公开文件，并把诊断写入已忽略的 "
-        "`logs/validation_failed/`",
+        "只有进入汇总渲染阶段的失败运行才会把诊断写入已忽略的 "
+        "`logs/validation_failed/`，同时保留这些公开文件",
+        "配置加载、运行锁获取或不可恢复的启动错误可能在此之前退出；"
+        "此时以终端错误作为诊断来源",
     ):
         assert phrase in chinese_path4
 
@@ -701,6 +705,10 @@ def test_public_narrative_omits_non_project_provenance() -> None:
         "636f6e747269627574696f6e",
         "636f6e747269627574696f6e73",
         "7072697661746520636f757273652065766964656e6365",
+        "707269766174652065766964656e6365",
+        "7072697661746520686973746f726963616c2065766964656e6365",
+        "636f6e7472696275746f72206964656e746974696573",
+        "636f6e7472696275746f72206964656e74696669657273",
     )
     forbidden_terms = tuple(
         bytes.fromhex(value).decode("ascii") for value in forbidden_hex

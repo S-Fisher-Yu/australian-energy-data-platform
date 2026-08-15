@@ -1,6 +1,6 @@
 # Evidence and reconstruction log
 
-This log maps private historical evidence to the reconstructed platform and records strict-baseline decisions. Private filenames, contributor identities, and source-system locations are intentionally omitted; neutral phase labels preserve the audit trail without exposing non-public material.
+This log maps local-only historical source material to the reconstructed platform and records strict-baseline decisions. Original filenames, personal identifiers, and source-system locations are intentionally omitted; neutral phase labels preserve the audit trail without exposing non-public material.
 
 ## Status definitions
 
@@ -11,39 +11,39 @@ This log maps private historical evidence to the reconstructed platform and reco
   downstream contracts, or explicitly documented assumptions because the
   historical component is missing.
 - **Deferred** - excluded from the baseline and reserved for later enhancement.
-- **Private evidence only** - inspected locally but not copied into the public
+- **Local inspection only** - inspected locally but not copied into the public
   repository.
 
-## Private evidence inventory
+## Local-only source inventory
 
-All sources below remain in a read-only, non-public evidence location. Exact
-paths, original filenames, contributor identifiers, and embedded credentials
+All sources below remain in a read-only, local-only source location. Exact
+paths, original filenames, personal identifiers, and embedded credentials
 are not reproduced here.
 
 | Source | Purpose | Present | Contains executed evidence | Public reuse status | Target replacement |
 |---|---|---:|---|---|---|
-| Private batch-phase report | Batch narrative, results, figures, references, and reported checkpoints | Yes | Yes - reported checkpoints and figures | Private evidence only | `README.md`, batch Notebooks, and `docs/validation_report.md` |
+| Historical batch-phase report | Batch narrative, results, figures, references, and reported checkpoints | Yes | Yes - reported checkpoints and figures | Local inspection only | `README.md`, batch Notebooks, and `docs/validation_report.md` |
 | Historical regional-data Notebook | ABS acquisition, cleaning, validation output, and state-level EDA | Yes | Yes - 5 executed code cells and 9 stored outputs | Adapted | `src/australian_energy/batch/abs_pipeline.py` and `notebooks/batch/01_abs_business_data.ipynb` |
 | Historical facility-data Notebook | NGER and Power Station acquisition, cleaning, geocoding augmentation, and EDA | Yes | Yes - 52 executed code cells and 46 stored outputs | Adapted; secret-bearing configuration removed | `src/australian_energy/batch/facility_pipeline.py` and `notebooks/batch/02_emissions_and_power_stations.ipynb` |
 | Historical spatial-integration Notebook | Standardization, source integration, wide-table construction, and DuckDB persistence | Yes | Partial - 6 cells retain execution counts and 32 outputs are stored | Adapted; DuckDB persistence migrated | `src/australian_energy/batch/integration.py`, `src/australian_energy/batch/database.py`, and `notebooks/batch/03_spatial_energy_warehouse.ipynb` |
-| Private batch dependency list | Historical dependency pins | Yes | No | Private evidence only | `requirements.txt` and `pyproject.toml` |
-| Private augmented NGER snapshot | Authoritative historical NGER baseline snapshot | Yes | Output artifact - 4,877 rows x 16 columns | Private evidence only; copied only to ignored local data | `data/processed/batch/NGER_FINAL.csv` |
-| Private augmented Power Station snapshot | Authoritative historical Power Station baseline snapshot | Yes | Output artifact - 36 rows x 8 columns | Private evidence only; copied only to ignored local data | `data/processed/batch/PS_FINAL.csv` |
-| Private batch run guide | Historical Notebook order and file descriptions | Yes | No | Private evidence only | `README.md` and `data/README.md` |
+| Historical batch dependency list | Historical dependency pins | Yes | No | Local inspection only | `requirements.txt` and `pyproject.toml` |
+| Local-only augmented NGER snapshot | Authoritative historical NGER baseline snapshot | Yes | Output artifact - 4,877 rows x 16 columns | Local inspection only; copied only to ignored local data | `data/processed/batch/NGER_FINAL.csv` |
+| Local-only augmented Power Station snapshot | Authoritative historical Power Station baseline snapshot | Yes | Output artifact - 36 rows x 8 columns | Local inspection only; copied only to ignored local data | `data/processed/batch/PS_FINAL.csv` |
+| Historical batch run guide | Historical Notebook order and file descriptions | Yes | No | Local inspection only | `README.md` and `data/README.md` |
 | Historical streaming acquisition/publisher Notebook | OpenElectricity acquisition, transformation, CSV materialization, and MQTT publisher | Yes | Yes - 48 executed code cells and 48 stored outputs | Adapted; embedded API credential removed | `src/australian_energy/streaming/openelectricity_pipeline.py`, `src/australian_energy/streaming/mqtt_publisher.py`, and `notebooks/streaming/04_openelectricity_stream.ipynb` |
 | Historical interactive-dashboard Notebook | PostgreSQL lookup, MQTT subscription, dashboard state, controls, and map | Yes | Yes - 15 executed code cells and 3 stored outputs | Adapted; embedded database credential removed | `src/australian_energy/streaming/dashboard.py` and `notebooks/streaming/05_interactive_energy_dashboard.ipynb` |
-| Private streaming-phase report | Streaming narrative, results, figures, references, and reported checkpoints | Yes | Yes - reported checkpoints and figures | Private evidence only | `README.md`, streaming Notebooks, and `docs/validation_report.md` |
-| Private streaming run guide | Historical publisher/subscriber run order and stop instructions | Yes | No | Private evidence only | `README.md` |
-| Private streaming dependency list | Historical dependency pins | Yes | No | Private evidence only | `requirements.txt` and `pyproject.toml` |
-| Private requirements documents | Historical requirements for the connected batch and streaming platform | Yes | No | Private evidence only; requirements paraphrased | Modules, Notebooks, tests, and documentation |
-| Out-of-scope exploratory notes | Early water-quality EDA unrelated to the selected energy baseline | Yes | No | Private evidence only; out of baseline scope | None |
+| Historical streaming-phase report | Streaming narrative, results, figures, references, and reported checkpoints | Yes | Yes - reported checkpoints and figures | Local inspection only | `README.md`, streaming Notebooks, and `docs/validation_report.md` |
+| Historical streaming run guide | Historical publisher/subscriber run order and stop instructions | Yes | No | Local inspection only | `README.md` |
+| Historical streaming dependency list | Historical dependency pins | Yes | No | Local inspection only | `requirements.txt` and `pyproject.toml` |
+| Historical requirements documents | Historical requirements for the connected batch and streaming platform | Yes | No | Local inspection only; requirements paraphrased | Modules, Notebooks, tests, and documentation |
+| Out-of-scope exploratory notes | Early water-quality EDA unrelated to the selected energy baseline | Yes | No | Local inspection only; out of baseline scope | None |
 
 ## Known missing evidence and target reconstruction
 
 | Missing source or artifact | Evidence available | Status | Target replacement |
 |---|---|---|---|
 | Cleaned ABS CSV outputs | Historical ABS Notebook code and executed dimensions | Reconstructed | `data/processed/batch/abs_table1_cleaned.csv` and `abs_table2_cleaned.csv` |
-| Original raw NGER and Power Station directories | Acquisition code, historical report, and augmented CSV snapshots | Reconstructed with private baseline snapshots | Ignored `data/raw/batch`, `data/interim/batch`, and `data/processed/batch` artifacts |
+| Original raw NGER and Power Station directories | Acquisition code, historical report, and augmented CSV snapshots | Reconstructed with local-only baseline snapshots | Ignored `data/raw/batch`, `data/interim/batch`, and `data/processed/batch` artifacts |
 | Raw geocoding caches | Augmented NGER and Power Station snapshots contain final coordinates | Reconstructed only when needed; no unbounded re-query | Persistent ignored cache under `data/interim/batch` |
 | Materialized DuckDB database | Merge notebook code and stored output checkpoints | Adapted | Dedicated PostgreSQL database `australian_energy_portfolio` and schema `energy_core`; the legacy local schema remains read-only evidence |
 | PostgreSQL database initializer | Database name and safety contract in the approved design | Reconstructed | `scripts/create_project_database.py` and `sql/001_energy_core_schema.sql` |
@@ -56,8 +56,8 @@ are not reproduced here.
 ## Baseline integrity notes
 
 - The read-only evidence root is never a reconstruction output location.
-- Private reports and Notebooks are not copied into this repository.
-- The NGER and Power Station augmented CSVs are authoritative private baseline
+- Local-only reports and Notebooks are not copied into this repository.
+- The NGER and Power Station augmented CSVs are authoritative local-only baseline
   snapshots; any local copies remain ignored generated data.
 - Historical secret-bearing values are neither reused nor displayed.
 - Analytical corrections and architecture enhancements remain deferred until the
@@ -90,7 +90,7 @@ are not reproduced here.
 |---|---|---|---|---|
 | ABS 2024 state business-count EDA | Filters Table 1 by eight state/territory labels only, without restricting geography code | `Australian Capital Territory` appears at state code `8` and two lower/alternate geography codes (`8ACTE`, `801`). The historical selection therefore contains 10 rows but only 8 displayed labels; three ACT bars overlap, and the later 36,232 values visually cover the state-level 36,316 value. | Reused strictly after user decision: retain label-only selection, assert 10 rows and 8 unique labels, and disclose the overlap beside the chart. | In the enhancement phase, filter state codes `1` through `8`, regenerate the chart with exactly 8 rows, and label the result as a corrected analysis rather than the baseline. |
 | Geocoding credential handling | Embeds a provider API credential directly in the historical NGER/Power Station Notebook | Notebook output, sharing, backups, or version control can expose the credential. It also makes the run inseparable from one person's account. | The credential is neither copied, displayed, nor used. Public code requires environment configuration for any future provider integration, while the strict baseline reads ignored augmented snapshots. | Rotate/revoke the historical credential if it may still be active; add an explicit opt-in geocoding command only after baseline reconstruction. |
-| Geocoding reproducibility | Performs hundreds of external address queries while the original persistent query cache is absent from the private evidence package | Re-querying can incur cost and rate limits, and provider results can drift over time, so it cannot prove equivalence to the historical coordinates. | Treat `NGER_FINAL.csv` (4,877 rows) and `PS_FINAL.csv` (36 rows) as authoritative private snapshots. The public cache attachment rejects incomplete results and never silently falls back to network calls. | Add a provider-neutral, checksummed persistent cache plus explicit budget and retry controls as a separately labelled enhancement. |
+| Geocoding reproducibility | Performs hundreds of external address queries while the original persistent query cache is absent from the local source package | Re-querying can incur cost and rate limits, and provider results can drift over time, so it cannot prove equivalence to the historical coordinates. | Treat `NGER_FINAL.csv` (4,877 rows) and `PS_FINAL.csv` (36 rows) as authoritative local-only snapshots. The public cache attachment rejects incomplete results and never silently falls back to network calls. | Add a provider-neutral, checksummed persistent cache plus explicit budget and retry controls as a separately labelled enhancement. |
 | NGER state imputation | Sorts all annual records and forward/backward fills state within facility name across reporting years | Identical or reused facility names can propagate a state across years without an address-level identity check. | Preserved strictly in the multi-year cleaning entry point and protected by a regression test. | Compare normalized facility name, address, and coordinates before imputation; report any conflicts instead of filling automatically. |
 | NGER missing emissions intensity | Fills missing intensity as total emissions divided by electricity production (MWh) | CER describes emissions intensity as reported scope 1 emissions divided by reported electricity production, so including scope 2 can change the measure when scope 2 is non-zero. | Preserved strictly in `clean_nger()` and documented as a historical-baseline operation. | Recompute from scope 1 emissions in a corrected analysis, quantify affected rows, and never overwrite the baseline column silently. |
 | NGER–Power Station integration result | Applies exact standardized-name matching and then a three-core-word fallback within state and fuel | Both tiers produce zero matches on the historical 4,877 NGER and 36 Power Station rows. The resulting 4,913-row table is a concatenation, not evidence of successful record linkage. | Preserve `0 exact`, `0 core_word`, and `4,913 total` as asserted baseline checkpoints; disclose the outcome in the reader-facing Notebook. | Diagnose vocabulary, name, fuel, and source-scope differences, then design a separately evaluated entity-resolution method with precision/recall evidence. |
