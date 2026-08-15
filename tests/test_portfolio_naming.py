@@ -39,6 +39,12 @@ FORBIDDEN_ACADEMIC_DIGESTS = {
     "bcd6101552b3c23e46f998f719694555a271fbfa7fcaa548ed3fdb75c731f1fa",
     "e179c5e6f70f3d85c875c79b51d6966fe8f5a352cf1b1bc72a77b0ad95fbc8a6",
 }
+FORBIDDEN_CHINESE_PORTFOLIO_FRAMING_DIGESTS = {
+    "867bee5a21c3cc89406c3812fc4e7028bd3072a01ce5760855e00daaf5d5db07",
+    "d8a90116ab01b6455baadd303cff716633fc3c567e25cbba983cf4a3b0ac7440",
+    "c836cd21e4fcf10d2042d74e1a5e3162aaf3b05b64ea41955bd5e1ecfac59652",
+    "416a142e71da6cdf8343149466d5ff61dcc1ea8d4aa61c9f0a731bccd5e94689",
+}
 NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z'-]+")
 EMAIL_ADDRESS = re.compile(
     r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
@@ -77,6 +83,15 @@ def normalized_phrase_digests(text: str) -> set[str]:
         ).hexdigest()
         for width in range(1, 5)
         for index in range(0, len(tokens) - width + 1)
+    }
+
+
+def character_ngram_digests(text: str, widths: tuple[int, ...]) -> set[str]:
+    normalized = "".join(character.lower() for character in text if character.isalnum())
+    return {
+        hashlib.sha256(normalized[index : index + width].encode("utf-8")).hexdigest()
+        for width in widths
+        for index in range(0, len(normalized) - width + 1)
     }
 
 
@@ -542,12 +557,25 @@ def test_readme_validation_evidence_matches_the_committed_summary() -> None:
     assert "3 explained differences come from the documented" in english_outcomes
     assert "operating-roster drift" in english_outcomes
 
-    assert "当前提交候选中最新一次成功验证的证据快照" in chinese_outcomes
+    assert "当前仓库最新一次成功验证的证据快照" in chinese_outcomes
     assert "未经执行的当前结果" not in chinese_outcomes
     assert "较早快照" not in chinese_outcomes
     assert "未来重跑结果仍可能不同" in chinese_outcomes
     assert "3 个已解释差异均来自已记录的" in chinese_outcomes
     assert "在运设施名单漂移" in chinese_outcomes
+
+
+def test_chinese_readme_uses_repository_evidence_framing() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    chinese = readme[readme.index('<a id="中文"></a>') :]
+
+    observed = character_ngram_digests(chinese, (4, 5, 6, 8))
+
+    assert observed.isdisjoint(FORBIDDEN_CHINESE_PORTFOLIO_FRAMING_DIGESTS)
+    assert "查看仓库证据" in chinese
+    assert "既有证据快照" in chinese
+    assert "已记录的地图证据" in chinese
 
 
 def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> None:
