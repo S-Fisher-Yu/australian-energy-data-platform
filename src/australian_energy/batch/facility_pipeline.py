@@ -188,7 +188,7 @@ def download_official_file(url: str, destination: str | Path) -> Path:
 
 
 def download_nger_sources(destination: str | Path) -> list[tuple[Path, str]]:
-    """Download the ten submitted NGER reporting-year sources."""
+    """Download the ten historical NGER reporting-year sources."""
 
     output_dir = Path(destination)
     downloaded: list[tuple[Path, str]] = []
@@ -203,7 +203,7 @@ def download_nger_sources(destination: str | Path) -> list[tuple[Path, str]]:
 
 
 def download_power_station_source(destination: str | Path) -> Path:
-    """Download the submitted approved Power Station source workbook."""
+    """Download the historical approved Power Station source workbook."""
 
     link = discover_official_download_link(
         POWER_STATION_SOURCE.page_url, POWER_STATION_SOURCE.title_patterns
@@ -215,7 +215,7 @@ def download_power_station_source(destination: str | Path) -> Path:
 
 
 def read_nger_source(path: str | Path) -> pd.DataFrame:
-    """Read one submitted NGER CSV or workbook source."""
+    """Read one historical NGER CSV or workbook source."""
 
     source_path = Path(path)
     suffix = source_path.suffix.lower()
@@ -227,7 +227,7 @@ def read_nger_source(path: str | Path) -> pd.DataFrame:
 
 
 def read_power_station_workbook(path: str | Path) -> pd.DataFrame:
-    """Read the submitted Approved sheet and three-row metadata offset."""
+    """Read the reference Approved sheet and three-row metadata offset."""
 
     return pd.read_excel(path, sheet_name="Approved", skiprows=3)
 
@@ -256,7 +256,7 @@ def _validate_reporting_year(reporting_year: str) -> int:
 
 
 def clean_nger(frame: pd.DataFrame, reporting_year: str) -> pd.DataFrame:
-    """Clean one annual NGER frame using the submitted normalization rules."""
+    """Clean one annual NGER frame using the historical normalization rules."""
 
     year_start = _validate_reporting_year(reporting_year)
     cleaned = frame.copy().map(_replace_pseudo_missing)
@@ -381,7 +381,7 @@ def clean_nger_sources(
 
 
 def clean_power_stations(frame: pd.DataFrame) -> pd.DataFrame:
-    """Clean the approved Power Station sheet using submitted rules."""
+    """Clean the approved Power Station sheet using historical rules."""
 
     cleaned = frame.copy()
     cleaned.columns = (
@@ -423,7 +423,7 @@ def _standardize_one_facility_name(raw: object) -> str:
 
 
 def standardize_facility_name(series: pd.Series) -> pd.Series:
-    """Apply the submitted integration name normalization to a Series."""
+    """Apply the historical integration name normalization to a Series."""
 
     return series.map(_standardize_one_facility_name)
 
@@ -463,7 +463,7 @@ def _require_exact_schema(
 def load_baseline_augmented_data(
     source_dir: str | Path,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Load and validate the authoritative submitted augmented snapshots."""
+    """Load and validate the authoritative historical augmented snapshots."""
 
     directory = Path(source_dir)
     nger_path = directory / "NGER_FINAL.csv"

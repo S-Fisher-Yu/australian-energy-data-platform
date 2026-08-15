@@ -471,7 +471,6 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
     captured_environment: dict[str, str] = {}
-    restored: list[tuple[Path, object]] = []
     data_dir = tmp_path / "data" / "processed" / "batch"
     data_dir.mkdir(parents=True)
     for name in (
@@ -492,13 +491,10 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
     monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
     monkeypatch.setattr(
         validation,
-        "_drop_energy_core_facility_metadata_view_for_rebuild",
-        lambda settings: True,
-    )
-    monkeypatch.setattr(
-        validation,
-        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
-        lambda root, settings: restored.append((root, settings)),
+        "connect_project_database",
+        lambda settings: pytest.fail(
+            "the runner must delegate database mutation to Notebook 03"
+        ),
     )
     monkeypatch.setattr(validation.subprocess, "run", run_notebook)
 
@@ -511,7 +507,6 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
 
     assert captured_environment["ENERGY_PLATFORM_ALLOW_TABLE_REPLACEMENT"] == "1"
     assert results[0].status == "COMPLETED"
-    assert restored == []
 
 
 @pytest.mark.parametrize(
@@ -523,13 +518,12 @@ def test_approved_spatial_notebook_receives_the_replacement_flag(
         "abs_table2_cleaned.csv",
     ),
 )
-def test_each_missing_spatial_input_prevents_the_metadata_view_drop(
+def test_each_missing_spatial_input_prevents_notebook_execution(
     monkeypatch, tmp_path, missing_name
 ) -> None:
     import scripts.run_validation as validation
 
     notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
-    drops: list[object] = []
     data_dir = tmp_path / "data" / "processed" / "batch"
     data_dir.mkdir(parents=True)
     for name in (
@@ -543,179 +537,17 @@ def test_each_missing_spatial_input_prevents_the_metadata_view_drop(
 
     monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
     monkeypatch.setattr(
-        validation,
-        "_drop_energy_core_facility_metadata_view_for_rebuild",
-        lambda settings: drops.append(settings),
-    )
-    monkeypatch.setattr(
         validation.subprocess,
         "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=1, stdout="", stderr="notebook should not run"
-        ),
+        lambda *args, **kwargs: pytest.fail("notebook should not run"),
     )
 
     results = validation.run_finite_notebooks(
         tmp_path,
         object(),
-        allow_project_table_replacement=True,
-        run_publisher_smoke=False,
-    )
-
-    assert drops == []
-    assert results[0].status == "FAILED"
-    assert missing_name in results[0].note
-
-
-def test_failed_spatial_notebook_restores_the_dropped_metadata_view(
-    monkeypatch, tmp_path
-) -> None:
-    import scripts.run_validation as validation
-
-    notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
-    data_dir = tmp_path / "data" / "processed" / "batch"
-    data_dir.mkdir(parents=True)
-    for name in (
-        "NGER_FINAL.csv",
-        "PS_FINAL.csv",
-        "abs_table1_cleaned.csv",
-        "abs_table2_cleaned.csv",
-    ):
-        (data_dir / name).write_text("fixture", encoding="utf-8")
-    settings = object()
-    restored: list[tuple[Path, object]] = []
-
-    monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
-    monkeypatch.setattr(
-        validation,
-        "_drop_energy_core_facility_metadata_view_for_rebuild",
-        lambda configured: True,
-    )
-    monkeypatch.setattr(
-        validation,
-        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
-        lambda root, configured: restored.append((root, configured)),
-        raising=False,
-    )
-    monkeypatch.setattr(
-        validation.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=1, stdout="", stderr="notebook failed"
-        ),
-    )
-
-    results = validation.run_finite_notebooks(
-        tmp_path,
-        settings,
         allow_project_table_replacement=True,
         run_publisher_smoke=False,
     )
 
     assert results[0].status == "FAILED"
-    assert results[0].note == "notebook failed"
-    assert restored == [(tmp_path, settings)]
-
-
-def test_failed_spatial_notebook_reports_metadata_view_recovery_failure(
-    monkeypatch, tmp_path
-) -> None:
-    import scripts.run_validation as validation
-
-    notebook = "notebooks/batch/03_spatial_energy_warehouse.ipynb"
-    data_dir = tmp_path / "data" / "processed" / "batch"
-    data_dir.mkdir(parents=True)
-    for name in (
-        "NGER_FINAL.csv",
-        "PS_FINAL.csv",
-        "abs_table1_cleaned.csv",
-        "abs_table2_cleaned.csv",
-    ):
-        (data_dir / name).write_text("fixture", encoding="utf-8")
-
-    def fail_recovery(root, configured):
-        raise RuntimeError("recovery broke")
-
-    monkeypatch.setattr(validation, "NOTEBOOK_ORDER", (notebook,))
-    monkeypatch.setattr(
-        validation,
-        "_drop_energy_core_facility_metadata_view_for_rebuild",
-        lambda configured: True,
-    )
-    monkeypatch.setattr(
-        validation,
-        "_restore_energy_core_facility_metadata_view_after_failed_rebuild",
-        fail_recovery,
-        raising=False,
-    )
-    monkeypatch.setattr(
-        validation.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=1, stdout="", stderr="notebook failed"
-        ),
-    )
-
-    result = validation.run_finite_notebooks(
-        tmp_path,
-        object(),
-        allow_project_table_replacement=True,
-        run_publisher_smoke=False,
-    )[0]
-
-    assert result.status == "FAILED"
-    assert "notebook failed" in result.note
-    assert "metadata view recovery failed (RuntimeError: recovery broke)" in result.note
-
-
-@pytest.mark.parametrize("existing", [True, False])
-def test_controlled_rebuild_drops_only_the_known_materialized_view(
-    monkeypatch, existing
-) -> None:
-    import scripts.run_validation as validation
-
-    statements: list[str] = []
-
-    class ScalarResult:
-        def scalar_one(self):
-            return "energy_core.facility_metadata_mv" if existing else None
-
-    class Connection:
-        def execute(self, statement):
-            statements.append(str(statement))
-            return ScalarResult()
-
-    class Transaction:
-        def __enter__(self):
-            return Connection()
-
-        def __exit__(self, exc_type, exc, traceback):
-            return False
-
-    class Engine:
-        disposed = False
-
-        def begin(self):
-            return Transaction()
-
-        def dispose(self):
-            self.disposed = True
-
-    engine = Engine()
-    verified: list[object] = []
-    monkeypatch.setattr(validation, "connect_project_database", lambda settings: engine)
-    monkeypatch.setattr(validation, "verify_project_connection", verified.append)
-
-    removed = validation._drop_energy_core_facility_metadata_view_for_rebuild(
-        object()
-    )
-
-    assert removed is existing
-    assert verified == [engine]
-    assert statements[0] == "SELECT to_regclass('energy_core.facility_metadata_mv')"
-    assert statements[1:] == (
-        ["DROP MATERIALIZED VIEW energy_core.facility_metadata_mv"]
-        if existing
-        else []
-    )
-    assert engine.disposed is True
+    assert missing_name in results[0].note

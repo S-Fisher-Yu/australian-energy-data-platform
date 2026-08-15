@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import Engine
@@ -10,7 +11,11 @@ from sqlalchemy import Engine
 from australian_energy.batch.database import (
     ALLOWED_REPLACEMENT_TABLES,
     ENERGY_CORE_SCHEMA,
+    add_energy_core_geometry,
+    create_or_refresh_facility_metadata_view,
+    drop_facility_metadata_view_for_rebuild,
     replace_dataframe,
+    verify_project_connection,
 )
 from australian_energy.batch.facility_pipeline import (
     standardize_facility_name,
@@ -148,7 +153,7 @@ def standardize_inputs(
     abs1: pd.DataFrame,
     abs2: pd.DataFrame,
 ) -> dict[str, pd.DataFrame]:
-    """Return the four submitted standardized integration inputs."""
+    """Return the four historical standardized integration inputs."""
 
     return {
         "std_nger": _standardize_nger(nger),
@@ -161,7 +166,7 @@ def standardize_inputs(
 def integrate_nger_power_station(
     nger: pd.DataFrame, power_stations: pd.DataFrame
 ) -> pd.DataFrame:
-    """Apply exact matching, then the submitted three-core-word fallback."""
+    """Apply exact matching, then the historical three-core-word fallback."""
 
     nger_keys = ["state_std", "fuel_std", "facility_name_std", "name_key"]
     ps_keys = nger_keys + ["capacity_mw"]
@@ -278,7 +283,7 @@ def attach_abs_context(
     abs1_states: pd.DataFrame,
     abs2_states: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Attach submitted nearest-year ABS Table 1 and state-aggregated Table 2."""
+    """Attach historical nearest-year ABS Table 1 and state-aggregated Table 2."""
 
     require_columns(integrated, ["state_std", "year"], "integrated facilities")
     require_columns(abs1_states, ["state_std", "year"], "ABS1 states")
@@ -330,16 +335,51 @@ def build_batch_tables(
     }
 
 
-def persist_energy_core(
-    engine: Engine, tables: Mapping[str, pd.DataFrame]
-) -> None:
-    """Replace exactly the seven documented project tables in dependency order."""
-
+def _validate_energy_core_table_set(tables: Mapping[str, pd.DataFrame]) -> None:
     supplied = set(tables)
     expected = set(TABLE_ORDER)
     if supplied != expected or supplied != set(ALLOWED_REPLACEMENT_TABLES):
         raise DataContractError(
             "Energy core persistence requires exactly the seven documented tables"
         )
+
+
+def persist_energy_core(
+    engine: Engine, tables: Mapping[str, pd.DataFrame]
+) -> None:
+    """Replace exactly the seven documented project tables in dependency order."""
+
+    _validate_energy_core_table_set(tables)
     for table in TABLE_ORDER:
         replace_dataframe(engine, ENERGY_CORE_SCHEMA, table, tables[table])
+
+
+def rebuild_energy_core_warehouse(
+    engine: Engine,
+    tables: Mapping[str, pd.DataFrame],
+    view_sql_path: Path,
+) -> dict[str, tuple[int, int]]:
+    """Safely rebuild the allowlisted warehouse and its exact dependent view."""
+
+    _validate_energy_core_table_set(tables)
+    verify_project_connection(engine)
+    prior_view_removed = drop_facility_metadata_view_for_rebuild(engine)
+    try:
+        persist_energy_core(engine, tables)
+        geometry_coverage = add_energy_core_geometry(engine)
+        create_or_refresh_facility_metadata_view(engine, view_sql_path)
+    except Exception as rebuild_error:
+        if prior_view_removed:
+            try:
+                create_or_refresh_facility_metadata_view(engine, view_sql_path)
+            except Exception as recovery_error:
+                rebuild_error.add_note(
+                    "metadata view recovery failed "
+                    f"({type(recovery_error).__name__}: {recovery_error})"
+                )
+            else:
+                rebuild_error.add_note(
+                    "the previously existing facility metadata view was restored"
+                )
+        raise
+    return geometry_coverage

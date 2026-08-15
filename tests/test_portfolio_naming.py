@@ -200,9 +200,11 @@ def test_public_notebooks_use_platform_paths() -> None:
     assert observed == EXPECTED_NOTEBOOKS
 
 
-def test_streaming_notebook_builders_assign_content_stable_cell_ids() -> None:
+def test_notebook_builders_assign_content_stable_cell_ids() -> None:
     project_root = Path(__file__).resolve().parents[1]
     for relative in (
+        "scripts/build_emissions_power_stations_notebook.py",
+        "scripts/build_spatial_warehouse_notebook.py",
         "scripts/build_openelectricity_stream_notebook.py",
         "scripts/build_energy_dashboard_notebook.py",
     ):
@@ -453,7 +455,7 @@ def test_public_readme_distinguishes_source_roles_and_dated_results() -> None:
         assert phrase in chinese_outcomes
 
     assert "source workbook headers and column names" in english_design
-    assert "submitted headers and columns" not in english_design
+    assert "legacy headers and columns" not in english_design
     assert "规范源工作簿的表头和字段名称" in chinese_design
     assert "4,913 行记录均具有非空几何对象" in chinese_key_results
 
@@ -723,6 +725,47 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
         assert phrase in chinese_path4
 
 
+def test_dashboard_walkthrough_uses_one_guid_topic_and_cleans_both_windows() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english_path4 = numbered_path_section(
+        h2_section(readme[english_anchor:chinese_anchor], "Use, Reproduce, and Verify"),
+        "Path 4",
+    )
+    chinese_path4 = numbered_path_section(
+        h2_section(readme[chinese_anchor:], "使用、复现与验证"), "路径 4"
+    )
+
+    for section in (english_path4, chinese_path4):
+        normalized = section.lower()
+        assert "[guid]::NewGuid()" in section
+        assert '"australian-energy/facility/smoke/$' in section
+        assert "Read-Host" in section
+        assert "$env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC = $sharedMqttTopic" in section
+        assert '$env:MQTT_TOPIC = "australian-energy/facility"' in section
+        assert "manual-dashboard" not in section
+        assert section.count("try {") >= 3
+        assert normalized.count("env:energy_platform_run_dashboard_subscriber") >= 2
+        assert normalized.count("env:energy_platform_run_mqtt_smoke") >= 2
+        assert normalized.count("env:energy_platform_mqtt_smoke_topic") >= 2
+        assert normalized.count("env:mqtt_topic") >= 4
+
+    assert "copy the printed topic into window 2" in english_path4
+    assert "把窗口 1 打印的 topic 复制到窗口 2" in chinese_path4
+
+
+def test_reconstruction_log_links_dated_validation_instead_of_freezing_suite_size() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    log = (project_root / "docs" / "reconstruction_log.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert "[dated validation report](validation_report.md)" in log
+    assert re.search(r"\b\d+[ -]test suite\b", log, flags=re.IGNORECASE) is None
+
+
 def test_readme_maps_repository_areas_and_evidence_to_reproduction_stages() -> None:
     project_root = Path(__file__).resolve().parents[1]
     readme = (project_root / "README.md").read_text(encoding="utf-8")
@@ -846,6 +889,11 @@ def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
     email_offenders = []
     secret_offenders = []
     home_path_offenders = []
+    framing_offenders = []
+    framing_digests = {
+        "e06f8cfc39f12aa98dffbc04587ed1a5cf4d65889ec9b02d4cf4b9b94df22e69",
+        "293f1d2ee206a7cbebe633764a26ea455bd39f494a774a7289f8663da31916a2",
+    }
 
     for path in text_paths:
         text = path.read_text(encoding="utf-8")
@@ -856,6 +904,8 @@ def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
             email_offenders.append(relative)
         if PERSONAL_HOME_PATH.search(text):
             home_path_offenders.append(relative)
+        if normalized_phrase_digests(f"{relative} {text}") & framing_digests:
+            framing_offenders.append(relative)
 
         for line in text.splitlines():
             assignment = CONFIG_ASSIGNMENT.fullmatch(line)
@@ -878,3 +928,4 @@ def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
     assert sorted(set(email_offenders)) == []
     assert sorted(set(secret_offenders)) == []
     assert sorted(set(home_path_offenders)) == []
+    assert sorted(set(framing_offenders)) == []

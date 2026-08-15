@@ -23,7 +23,7 @@ data/processed/batch/NGER_FINAL.csv
 data/processed/batch/PS_FINAL.csv
 ```
 
-The original coordinate cache was not available. Fresh geocoding cannot prove equality with submitted coordinates, so the public repository does not claim that official pre-coordinate downloads reproduce the strict snapshots by themselves.
+The original coordinate cache was not available. Fresh geocoding cannot prove equality with the dated reference coordinates, so the public repository does not claim that official pre-coordinate downloads reproduce the strict snapshots by themselves.
 
 ## Safety rules
 

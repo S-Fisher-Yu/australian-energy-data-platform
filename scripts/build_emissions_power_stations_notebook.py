@@ -1,5 +1,6 @@
 """Build the public emissions and power station notebook."""
 
+import hashlib
 from pathlib import Path
 
 import nbformat as nbf
@@ -14,12 +15,21 @@ OUTPUT_PATH = (
 )
 
 
+def stable_cell_id(cell_type: str, text: str) -> str:
+    payload = f"{cell_type}\0{text.strip()}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
 def markdown(text: str) -> nbf.NotebookNode:
-    return nbf.v4.new_markdown_cell(text.strip())
+    cell = nbf.v4.new_markdown_cell(text.strip())
+    cell["id"] = stable_cell_id("markdown", text)
+    return cell
 
 
 def code(text: str) -> nbf.NotebookNode:
-    return nbf.v4.new_code_cell(text.strip())
+    cell = nbf.v4.new_code_cell(text.strip())
+    cell["id"] = stable_cell_id("code", text)
+    return cell
 
 
 notebook = nbf.v4.new_notebook(
@@ -38,12 +48,12 @@ notebook.cells = [
         """
 # NGER emissions and power station pipeline
 
-This notebook reconstructs the submitted acquisition, cleaning, augmentation,
+This notebook reconstructs the historical acquisition, cleaning, augmentation,
 validation, and exploratory analysis path for the Clean Energy Regulator (CER)
 NGER and Power Station sources.
 
 The original raw geocoding caches are absent. The strict baseline therefore
-uses the two authoritative submitted augmented snapshots copied into the
+uses the two authoritative historical augmented snapshots copied into the
 ignored local data directory. It does **not** re-query a geocoding service,
 does not require a geocoding API key, and never embeds credentials. Official
 download and cleaning logic remains available in
@@ -82,7 +92,7 @@ FIGURE_PATH = DATA_DIR / "nger_power_station_baseline.png"
         """
 ## 1. Official acquisition routes
 
-The submitted baseline covers ten NGER reporting years from 2014–15 through
+The dated baseline covers ten NGER reporting years from 2014–15 through
 2023–24 plus the CER Power Station register. The public module discovers the
 preferred XLSX link from each official CER page with bounded network timeouts.
 This cell documents the routes without downloading files during the baseline
@@ -113,9 +123,9 @@ source_routes
     ),
     markdown(
         """
-## 2. Submitted cleaning and augmentation contract
+## 2. Historical cleaning and augmentation contract
 
-The reconstructed cleaning module preserves the submitted behavior:
+The reconstructed cleaning module preserves the historical behavior:
 
 - coalesce annual column-name variants into a stable schema;
 - normalize pseudo-missing values, numeric types, states, and whitespace;
@@ -161,7 +171,7 @@ pd.DataFrame(
         """
 ## 3. Baseline validation checkpoints
 
-These yearly counts are copied from the submitted executed output and asserted
+These yearly counts are copied from the historical executed output and asserted
 against the local snapshot. State coverage is also made explicit so schema or
 content drift fails visibly.
 """
@@ -208,7 +218,7 @@ missingness[missingness["NGER missing"] > 0]
         """
 ## 4. Bounded exploratory analysis
 
-The submitted notebook used interactive bubble maps. For a stable portfolio
+The historical notebook used interactive bubble maps. For a stable portfolio
 artifact, the same augmented coordinates and size measures are rendered as a
 portable coordinate scatter: total emissions for the latest NGER year and
 installed capacity for the Power Station snapshot. This changes presentation,
@@ -267,7 +277,7 @@ for axis in axes:
     axis.grid(alpha=0.2)
     axis.set_facecolor("#f8fafc")
 
-figure.suptitle("Australian energy facilities — submitted augmented baseline", fontsize=14)
+figure.suptitle("Australian energy facilities — historical augmented baseline", fontsize=14)
 figure.savefig(FIGURE_PATH, dpi=160, bbox_inches="tight")
 plt.show()
 """
@@ -299,11 +309,11 @@ summary
         """
 ## Reproduction boundary
 
-This notebook confirms the submitted augmented results and exposes their data
+This notebook confirms the historical augmented results and exposes their data
 contracts. A fresh end-to-end geocoding run is intentionally outside the strict
 baseline because the original query cache is unavailable and re-querying would
 introduce cost, rate-limit, result-drift, and credential risks. That choice and
-other questionable submitted operations are tracked in
+other questionable historical operations are tracked in
 `docs/reconstruction_log.md` for the later review phase.
 """
     ),

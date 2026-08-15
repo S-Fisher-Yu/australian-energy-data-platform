@@ -60,7 +60,7 @@ def test_integrate_facility_timeseries_aggregates_units_and_market_context() -> 
     assert first["market_demand"] == 7000.0
 
 
-def test_materialization_preserves_submitted_filter_deduplicate_and_sort() -> None:
+def test_materialization_preserves_historical_filter_deduplicate_and_sort() -> None:
     facilities = flatten_facility_records(
         load_fixture("openelectricity_facilities.json")
     )

@@ -300,35 +300,43 @@ try {
 }
 ```
 
-**Purpose:** rebuild the spatial analytical warehouse. **Runs:** [`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb), integrating the previous outputs, replacing only seven allowlisted tables in `energy_core`, adding geometry, and refreshing the facility metadata view. **Cost or side effect:** controlled writes to the dedicated project schema; `finally` removes the temporary opt-in. **Output:** seven analytical tables, geometry, metadata view, and the executed Notebook. **Success check:** the Notebook reports the expected table summaries and complete geometry coverage. **Supports:** the dated batch/spatial results shown above; it does not prove that freshly reacquired public sources are identical to the historical snapshots.
+**Purpose:** rebuild the spatial analytical warehouse. **Runs:** [`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb), integrating the previous outputs, replacing only seven allowlisted tables in `energy_core`, adding geometry, and refreshing the facility metadata view. The Notebook owns the exact dependency lifecycle: it verifies the dedicated database, removes only `energy_core.facility_metadata_mv` when that existing view blocks replacement, and attempts to restore the prior view if rebuilding fails. **Cost or side effect:** controlled writes to the dedicated project schema; `finally` removes the temporary opt-in. **Output:** seven analytical tables, geometry, metadata view, and the executed Notebook. **Success check:** the Notebook reports the expected table summaries and complete geometry coverage. **Supports:** the dated batch/spatial results shown above; it does not prove that freshly reacquired public sources are identical to the historical snapshots.
 
 #### Dashboard after warehouse readiness
 
 Before starting Notebook 05, either complete Notebook 03 in Path 4, or already have a locally verified 874-row `facility_metadata_mv` in `australian_energy_portfolio.energy_core`. Creating an empty project database is not enough: Path 3 by itself does not materialize this view.
 
-Open two PowerShell windows and use the same topic in both. Start the subscriber in window 1:
+Open two PowerShell windows. Window 1 generates a new GUID-based topic for this manual run and prints it; copy the printed topic into window 2 when prompted. Start the subscriber in window 1:
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER = "1"
-$env:MQTT_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
-.\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
+$env:MQTT_TOPIC = "australian-energy/facility/smoke/$([guid]::NewGuid().ToString('N'))"
+Write-Host "Shared MQTT topic: $env:MQTT_TOPIC"
+try {
+    .\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER, Env:MQTT_TOPIC -ErrorAction SilentlyContinue
+}
 ```
 
-**Purpose:** open the facility dashboard after its metadata dependency is ready. **Runs:** [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb) with the subscriber explicitly enabled and the verified metadata view available for its read-only lookup. **Cost or side effect:** starts a local Jupyter server, connects to MQTT, and reads facility metadata from the dedicated database. **Output:** an interactive map in the browser. **Success check:** the Notebook loads the 874-row view, then reports a broker connection and topic subscription. **Supports:** dashboard behavior only under the stated warehouse prerequisite.
+**Purpose:** open the facility dashboard after its metadata dependency is ready. **Runs:** [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb) with the subscriber explicitly enabled and the verified metadata view available for its read-only lookup. **Cost or side effect:** starts a local Jupyter server, connects to MQTT, and reads facility metadata from the dedicated database; closing the server returns control to `finally`, which clears both temporary environment variables. **Output:** an interactive map in the browser plus the unique shared topic printed in window 1. **Success check:** the Notebook loads the 874-row view, then reports a broker connection and subscription to the printed topic. **Supports:** dashboard behavior only under the stated warehouse prerequisite.
 
 In window 2, publish three messages to the identical topic:
 
 ```powershell
+$sharedMqttTopic = Read-Host "Paste the shared MQTT topic printed by window 1"
+$env:MQTT_TOPIC = "australian-energy/facility"
 $env:ENERGY_PLATFORM_RUN_MQTT_SMOKE = "1"
-$env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
+$env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC = $sharedMqttTopic
 try {
     .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_dashboard_smoke.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 } finally {
-    Remove-Item Env:ENERGY_PLATFORM_RUN_MQTT_SMOKE, Env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC -ErrorAction SilentlyContinue
+    Remove-Item Env:ENERGY_PLATFORM_RUN_MQTT_SMOKE, Env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC, Env:MQTT_TOPIC -ErrorAction SilentlyContinue
+    Remove-Variable sharedMqttTopic -ErrorAction SilentlyContinue
 }
 ```
 
-**Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the subscriber's exact topic. **Cost or side effect:** three public-broker messages and one local executed Notebook. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the committed dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
+**Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the exact topic copied from window 1; its base remains `australian-energy/facility`, so the override stays inside the required `/smoke/` namespace. **Cost or side effect:** three public-broker messages and one local executed Notebook; `finally` clears the publisher switches, base `MQTT_TOPIC`, and copied shell variable. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the committed dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
 
 #### Complete database-backed verification
 
@@ -698,35 +706,43 @@ try {
 }
 ```
 
-**用途：**重建空间分析仓库。**实际执行：**[`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb)整合前序输出，只替换 `energy_core` 中七张白名单表，添加几何对象并刷新设施元数据视图。**成本或副作用：**对专用项目 schema 进行受控写入；`finally` 会清理临时开关。**输出：**七张分析表、几何对象、元数据视图和执行后 Notebook。**成功检查：**Notebook 输出预期表摘要，并通过完整几何覆盖检查。**支持的结论：**重建上文带日期的批处理与空间结果；它不能证明重新获取的公开来源与历史快照相同。
+**用途：**重建空间分析仓库。**实际执行：**[`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb)整合前序输出，只替换 `energy_core` 中七张白名单表，添加几何对象并刷新设施元数据视图。Notebook 自己管理精确的依赖生命周期：先核验专用数据库，只在已有视图妨碍替换时移除 `energy_core.facility_metadata_mv`，重建失败时尝试恢复原有视图。**成本或副作用：**对专用项目 schema 进行受控写入；`finally` 会清理临时开关。**输出：**七张分析表、几何对象、元数据视图和执行后 Notebook。**成功检查：**Notebook 输出预期表摘要，并通过完整几何覆盖检查。**支持的结论：**重建上文带日期的批处理与空间结果；它不能证明重新获取的公开来源与历史快照相同。
 
 #### 仓库就绪后的交互地图
 
 启动 Notebook 05 前，必须完成路径 4 的 Notebook 03，或本地已经有经过验证的 874 行 `facility_metadata_mv`，并且该视图位于 `australian_energy_portfolio.energy_core`。只创建一个空项目数据库并不够；路径 3 本身不会物化这个视图。
 
-打开两个 PowerShell 窗口，并保证 topic 完全一致。在窗口 1 启动订阅端：
+打开两个 PowerShell 窗口。窗口 1 会为本次手动运行生成并打印一个新的 GUID topic；看到提示后，把窗口 1 打印的 topic 复制到窗口 2。在窗口 1 启动订阅端：
 
 ```powershell
 $env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER = "1"
-$env:MQTT_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
-.\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
+$env:MQTT_TOPIC = "australian-energy/facility/smoke/$([guid]::NewGuid().ToString('N'))"
+Write-Host "Shared MQTT topic: $env:MQTT_TOPIC"
+try {
+    .\.venv\Scripts\python.exe -m jupyter notebook notebooks/streaming/05_interactive_energy_dashboard.ipynb
+} finally {
+    Remove-Item Env:ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER, Env:MQTT_TOPIC -ErrorAction SilentlyContinue
+}
 ```
 
-**用途：**在元数据依赖就绪后打开设施地图。**实际执行：**显式启用订阅端的 [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb)，并只读使用已经验证的元数据视图。**成本或副作用：**启动本地 Jupyter 服务、连接 MQTT，并从专用数据库读取设施元数据。**输出：**浏览器中的交互地图。**成功检查：**Notebook 先加载 874 行视图，再报告已连接 broker 并完成 topic 订阅。**支持的结论：**只有在上述仓库前置条件成立时，才能验证地图行为。
+**用途：**在元数据依赖就绪后打开设施地图。**实际执行：**显式启用订阅端的 [`05_interactive_energy_dashboard.ipynb`](notebooks/streaming/05_interactive_energy_dashboard.ipynb)，并只读使用已经验证的元数据视图。**成本或副作用：**启动本地 Jupyter 服务、连接 MQTT，并从专用数据库读取设施元数据；关闭服务后会进入 `finally`，清除两个临时环境变量。**输出：**浏览器中的交互地图，以及窗口 1 打印的唯一共享 topic。**成功检查：**Notebook 先加载 874 行视图，再报告已连接 broker 并订阅打印出的 topic。**支持的结论：**只有在上述仓库前置条件成立时，才能验证地图行为。
 
 在窗口 2 向相同 topic 发布三条消息：
 
 ```powershell
+$sharedMqttTopic = Read-Host "粘贴窗口 1 打印的 shared MQTT topic"
+$env:MQTT_TOPIC = "australian-energy/facility"
 $env:ENERGY_PLATFORM_RUN_MQTT_SMOKE = "1"
-$env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC = "australian-energy/facility/smoke/manual-dashboard"
+$env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC = $sharedMqttTopic
 try {
     .\.venv\Scripts\python.exe -m jupyter nbconvert --to notebook --execute notebooks/streaming/04_openelectricity_stream.ipynb --output 04_dashboard_smoke.executed.ipynb --output-dir logs/notebooks --ExecutePreprocessor.timeout=600
 } finally {
-    Remove-Item Env:ENERGY_PLATFORM_RUN_MQTT_SMOKE, Env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC -ErrorAction SilentlyContinue
+    Remove-Item Env:ENERGY_PLATFORM_RUN_MQTT_SMOKE, Env:ENERGY_PLATFORM_MQTT_SMOKE_TOPIC, Env:MQTT_TOPIC -ErrorAction SilentlyContinue
+    Remove-Variable sharedMqttTopic -ErrorAction SilentlyContinue
 }
 ```
 
-**用途：**用确定且很小的样本驱动已就绪的地图。**实际执行：**Notebook 04 的有限发布端向订阅端的同一 topic 发布。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**在元数据视图前置条件下，验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
+**用途：**用确定且很小的样本驱动已就绪的地图。**实际执行：**Notebook 04 的有限发布端向从窗口 1 复制的同一 topic 发布；其 base topic 仍为 `australian-energy/facility`，因此 override 保持在要求的 `/smoke/` 命名空间内。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook；`finally` 会清除发布开关、base `MQTT_TOPIC` 与复制 topic 所用的 shell 变量。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**在元数据视图前置条件下，验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
 
 #### 需要数据库的完整验证
 

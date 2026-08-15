@@ -64,7 +64,7 @@ NUMERIC_PAYLOAD_FIELDS = (
 
 
 def normalize_station_name(value: Any) -> str:
-    """Reproduce the submitted lowercase-and-strip station-name key."""
+    """Reproduce the historical lowercase-and-strip station-name key."""
 
     return str(value).lower().strip()
 
@@ -169,7 +169,7 @@ def normalize_payload(
 def record_is_visible(
     record: Mapping[str, Any], region: str, fuel: str
 ) -> bool:
-    """Apply the submitted region equality and fuel substring filters."""
+    """Apply the historical region equality and fuel substring filters."""
 
     if region != "ALL" and record["network_region"] != region:
         return False
@@ -638,6 +638,6 @@ class DashboardRuntime:
 def build_dashboard(
     state: DashboardState, mqtt_config: Mapping[str, Any]
 ) -> DashboardRuntime:
-    """Build the submitted map and controls without starting network work."""
+    """Build the historical map and controls without starting network work."""
 
     return DashboardRuntime(state, MqttDashboardConfig.from_mapping(mqtt_config))

@@ -56,7 +56,7 @@ Stop Subscription action.
 The database lookup deliberately remains shallow. It reads the six-column
 `energy_core.facility_metadata_mv`, normalizes station names with lowercase and
 strip only, and sets a match flag. MQTT records are not enriched with database
-fields because the submitted baseline did not perform that enrichment.
+fields because the historical baseline did not perform that enrichment.
 """
     ),
     code(
@@ -106,7 +106,7 @@ configuration
 ## 1. Read the facility metadata contract
 
 This is a read-only query against the dedicated local project database. The
-materialized view is used only to build the submitted normalized-name set; its
+materialized view is used only to build the historical normalized-name set; its
 state, coordinates, fuel, and capacity values are not copied into MQTT records.
 """
     ),
@@ -159,7 +159,7 @@ Normal Run All is network-inert. To subscribe, launch the notebook with
 `ENERGY_PLATFORM_RUN_DASHBOARD_SUBSCRIBER=1`. The client waits for both the broker
 connection response and topic subscription response before reporting success.
 The five-second render throttle, latest-record replacement, market summary, and
-filter options match the submitted behavior.
+filter options match the historical behavior.
 """
     ),
     code(
@@ -197,10 +197,10 @@ print("Use the Stop Subscription button or call stop_dashboard() when finished."
         """
 ## Baseline caveats
 
-- The submitted public broker uses unauthenticated plaintext MQTT on port 1883.
+- The historical public broker uses unauthenticated plaintext MQTT on port 1883.
 - QoS 0 does not prove end-to-end subscriber delivery.
 - Name matching is lowercase/strip equality only and does not enrich payloads.
-- Fuel filtering preserves the submitted substring test.
+- Fuel filtering preserves the historical substring test.
 - The map uses public OpenStreetMap tiles and therefore needs network access for
   the basemap even when MQTT is disabled.
 """

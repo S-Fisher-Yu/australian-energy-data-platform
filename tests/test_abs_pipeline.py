@@ -9,7 +9,7 @@ from australian_energy.batch.abs_pipeline import (
     clean_abs_table,
     discover_abs_workbook_url,
     download_file,
-    prepare_submitted_state_business_eda,
+    prepare_baseline_state_business_eda,
     validate_abs_baseline,
 )
 from australian_energy.quality import DataContractError
@@ -82,7 +82,7 @@ def test_download_file_writes_the_response_bytes(monkeypatch, tmp_path) -> None:
     assert destination.read_bytes() == b"bounded-workbook-content"
 
 
-def test_clean_abs_table_preserves_the_submitted_cleaning_behavior() -> None:
+def test_clean_abs_table_preserves_the_historical_cleaning_behavior() -> None:
     frame = clean_abs_table(FIXTURE_WORKBOOK, "Table 1")
 
     assert frame.columns.tolist() == [
@@ -162,7 +162,7 @@ def test_validate_abs_baseline_rejects_fully_empty_columns() -> None:
         )
 
 
-def test_state_eda_preserves_submitted_label_only_selection() -> None:
+def test_state_eda_preserves_historical_label_only_selection() -> None:
     frame = pd.DataFrame(
         [
             ("1", "New South Wales", 2024, 896_560),
@@ -175,7 +175,7 @@ def test_state_eda_preserves_submitted_label_only_selection() -> None:
         columns=["code", "label", "year", "total_number_of_businesses"],
     )
 
-    result = prepare_submitted_state_business_eda(frame, year=2024)
+    result = prepare_baseline_state_business_eda(frame, year=2024)
 
     assert len(result) == 4
     assert result["label"].nunique() == 2

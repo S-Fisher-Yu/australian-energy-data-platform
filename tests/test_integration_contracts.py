@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+import australian_energy.batch.integration as integration
 from australian_energy.batch.integration import (
     attach_abs_context,
     build_batch_tables,
@@ -155,8 +156,165 @@ def test_persistence_rejects_an_incomplete_table_set() -> None:
         persist_energy_core(object(), {"std_nger": pd.DataFrame()})
 
 
+def complete_energy_core_tables() -> dict[str, pd.DataFrame]:
+    return {
+        name: pd.DataFrame({"value": [index]})
+        for index, name in enumerate(integration.TABLE_ORDER)
+    }
+
+
+def test_repeat_warehouse_rebuild_owns_exact_view_dependency_lifecycle(
+    monkeypatch, tmp_path
+) -> None:
+    assert hasattr(integration, "rebuild_energy_core_warehouse")
+    events: list[object] = []
+    engine = object()
+    tables = complete_energy_core_tables()
+    sql_path = tmp_path / "003_facility_metadata_view.sql"
+    sql_path.write_text("fixture", encoding="utf-8")
+    coverage = {"final_integrated": (4_913, 4_913)}
+
+    monkeypatch.setattr(
+        integration,
+        "verify_project_connection",
+        lambda observed: events.append(("verify", observed)),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "drop_facility_metadata_view_for_rebuild",
+        lambda observed: events.append(("drop-view", observed)) or True,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "persist_energy_core",
+        lambda observed, supplied: events.append(
+            ("replace-tables", observed, tuple(supplied))
+        ),
+    )
+    monkeypatch.setattr(
+        integration,
+        "add_energy_core_geometry",
+        lambda observed: events.append(("add-geometry", observed)) or coverage,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "create_or_refresh_facility_metadata_view",
+        lambda observed, path: events.append(("create-view", observed, path)),
+        raising=False,
+    )
+
+    result = integration.rebuild_energy_core_warehouse(engine, tables, sql_path)
+
+    assert result == coverage
+    assert events == [
+        ("verify", engine),
+        ("drop-view", engine),
+        ("replace-tables", engine, integration.TABLE_ORDER),
+        ("add-geometry", engine),
+        ("create-view", engine, sql_path),
+    ]
+
+
+def test_incomplete_rebuild_inputs_fail_before_database_mutation(monkeypatch) -> None:
+    assert hasattr(integration, "rebuild_energy_core_warehouse")
+    monkeypatch.setattr(
+        integration,
+        "verify_project_connection",
+        lambda engine: pytest.fail("database verification must follow input validation"),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "drop_facility_metadata_view_for_rebuild",
+        lambda engine: pytest.fail("view must remain untouched for invalid inputs"),
+        raising=False,
+    )
+
+    with pytest.raises(DataContractError, match="exactly the seven"):
+        integration.rebuild_energy_core_warehouse(
+            object(), {"std_nger": pd.DataFrame()}, Path("003_facility_metadata_view.sql")
+        )
+
+
+def test_failed_rebuild_restores_prior_view_and_reraises_original_error(
+    monkeypatch, tmp_path
+) -> None:
+    assert hasattr(integration, "rebuild_energy_core_warehouse")
+    sql_path = tmp_path / "003_facility_metadata_view.sql"
+    sql_path.write_text("fixture", encoding="utf-8")
+    recoveries: list[Path] = []
+
+    monkeypatch.setattr(
+        integration, "verify_project_connection", lambda engine: None, raising=False
+    )
+    monkeypatch.setattr(
+        integration,
+        "drop_facility_metadata_view_for_rebuild",
+        lambda engine: True,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "persist_energy_core",
+        lambda engine, tables: (_ for _ in ()).throw(ValueError("original rebuild failure")),
+    )
+    monkeypatch.setattr(
+        integration,
+        "create_or_refresh_facility_metadata_view",
+        lambda engine, path: recoveries.append(path),
+        raising=False,
+    )
+
+    with pytest.raises(ValueError, match="original rebuild failure") as caught:
+        integration.rebuild_energy_core_warehouse(
+            object(), complete_energy_core_tables(), sql_path
+        )
+
+    assert recoveries == [sql_path]
+    assert any("restored" in note for note in getattr(caught.value, "__notes__", ()))
+
+
+def test_recovery_failure_keeps_original_rebuild_error_primary(monkeypatch, tmp_path) -> None:
+    assert hasattr(integration, "rebuild_energy_core_warehouse")
+    sql_path = tmp_path / "003_facility_metadata_view.sql"
+    sql_path.write_text("fixture", encoding="utf-8")
+
+    monkeypatch.setattr(
+        integration, "verify_project_connection", lambda engine: None, raising=False
+    )
+    monkeypatch.setattr(
+        integration,
+        "drop_facility_metadata_view_for_rebuild",
+        lambda engine: True,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        integration,
+        "persist_energy_core",
+        lambda engine, tables: (_ for _ in ()).throw(ValueError("original rebuild failure")),
+    )
+    monkeypatch.setattr(
+        integration,
+        "create_or_refresh_facility_metadata_view",
+        lambda engine, path: (_ for _ in ()).throw(RuntimeError("recovery failure")),
+        raising=False,
+    )
+
+    with pytest.raises(ValueError, match="original rebuild failure") as caught:
+        integration.rebuild_energy_core_warehouse(
+            object(), complete_energy_core_tables(), sql_path
+        )
+
+    notes = " ".join(getattr(caught.value, "__notes__", ()))
+    assert "metadata view recovery failed" in notes
+    assert "RuntimeError: recovery failure" in notes
+
+
 @pytest.mark.baseline
-def test_submitted_baseline_integration_contract() -> None:
+def test_historical_baseline_integration_contract() -> None:
     data_dir = Path("data/processed/batch")
     required = [
         data_dir / "NGER_FINAL.csv",

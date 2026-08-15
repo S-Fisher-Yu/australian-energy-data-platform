@@ -22,7 +22,6 @@ from paho.mqtt import client as mqtt
 from sqlalchemy import text
 
 from australian_energy.batch.database import (
-    create_or_refresh_facility_metadata_view,
     energy_core_table_summary,
     connect_project_database,
     verify_project_connection,
@@ -339,7 +338,7 @@ def collect_checkpoints(
     smoke_evidence: dict[str, int] | None = None,
     smoke_blocked_note: str = "bounded network smoke was not enabled",
 ) -> tuple[Checkpoint, ...]:
-    """Collect submitted-versus-observed checkpoints without changing data."""
+    """Collect reference-versus-observed checkpoints without changing data."""
 
     processed_batch = project_root / "data" / "processed" / "batch"
     processed_streaming = project_root / "data" / "processed" / "streaming"
@@ -442,7 +441,7 @@ def collect_checkpoints(
     streaming = _collect_openelectricity_observations(streaming_path)
     streaming_blocked = "missing ignored local OpenElectricity materialization"
     source_revision = (
-        "The submitted run selected the then-current operating roster; the "
+        "The dated reference run selected the then-current operating roster; the "
         "2026-08-08 rerun used the same logic after facility statuses changed."
     )
     streaming_specs = (
@@ -621,44 +620,6 @@ def _notebook_result_from_output(
     )
 
 
-def _drop_energy_core_facility_metadata_view_for_rebuild(
-    settings: Settings,
-) -> bool:
-    """Remove only the known dependent view after dedicated-database verification."""
-
-    engine = connect_project_database(settings)
-    try:
-        verify_project_connection(engine)
-        with engine.begin() as connection:
-            exists = connection.execute(
-                text("SELECT to_regclass('energy_core.facility_metadata_mv')")
-            ).scalar_one()
-            if exists is None:
-                return False
-            connection.execute(
-                text("DROP MATERIALIZED VIEW energy_core.facility_metadata_mv")
-            )
-        return True
-    finally:
-        engine.dispose()
-
-
-def _restore_energy_core_facility_metadata_view_after_failed_rebuild(
-    project_root: Path,
-    settings: Settings,
-) -> None:
-    """Restore the project metadata view without masking a notebook failure."""
-
-    engine = connect_project_database(settings)
-    try:
-        create_or_refresh_facility_metadata_view(
-            engine,
-            project_root / "sql" / "003_facility_metadata_view.sql",
-        )
-    finally:
-        engine.dispose()
-
-
 def run_finite_notebooks(
     project_root: Path,
     settings: Settings,
@@ -715,7 +676,6 @@ def run_finite_notebooks(
                 )
             )
             continue
-        view_removed = False
         if is_spatial_notebook:
             input_dir = project_root / "data" / "processed" / "batch"
             missing_inputs = [
@@ -736,9 +696,6 @@ def run_finite_notebooks(
                     )
                 )
                 continue
-            view_removed = _drop_energy_core_facility_metadata_view_for_rebuild(
-                settings
-            )
         source = project_root / notebook
         output_name = source.stem + ".executed.ipynb"
         command = [
@@ -795,23 +752,6 @@ def run_finite_notebooks(
                 output=None,
                 note=f"notebook execution failed ({type(error).__name__}: {error})",
             )
-        if is_spatial_notebook and view_removed and result.status == "FAILED":
-            try:
-                _restore_energy_core_facility_metadata_view_after_failed_rebuild(
-                    project_root, settings
-                )
-            except Exception as recovery_error:
-                result = NotebookResult(
-                    notebook=result.notebook,
-                    status=result.status,
-                    executed_code_cells=result.executed_code_cells,
-                    error_outputs=result.error_outputs,
-                    output=result.output,
-                    note=(
-                        f"{result.note}; metadata view recovery failed "
-                        f"({type(recovery_error).__name__}: {recovery_error})"
-                    ),
-                )
         results.append(result)
     return tuple(results)
 
@@ -862,7 +802,7 @@ def render_markdown_report(summary: ValidationSummary) -> str:
     lines.extend(
         [
             "",
-            "## Submitted-versus-observed checkpoints",
+            "## Reference-versus-observed checkpoints",
             "",
             "| Stage | Checkpoint | Expected | Observed | Classification | Note | Evidence |",
             "|---|---|---|---|---|---|---|",
@@ -911,7 +851,7 @@ def render_markdown_report(summary: ValidationSummary) -> str:
             f"- BLOCKED BY MISSING ACCESS: {counts[BLOCKED]}",
             "",
             "OpenElectricity row/facility differences are attributable to the "
-            "submitted current-operating-roster selection being rerun after source "
+            "historical current-operating-roster selection being rerun after source "
             "status changes. No rows were fabricated to force the historical checkpoint.",
             "",
         ]

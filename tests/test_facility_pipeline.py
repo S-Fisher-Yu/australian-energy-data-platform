@@ -87,7 +87,7 @@ def raw_nger_fixture() -> pd.DataFrame:
     )
 
 
-def test_clean_nger_preserves_submitted_normalization_and_filtering() -> None:
+def test_clean_nger_preserves_historical_normalization_and_filtering() -> None:
     result = clean_nger(raw_nger_fixture(), "2014-2015")
 
     assert result.columns.tolist() == [
@@ -141,7 +141,7 @@ def test_read_nger_source_supports_csv(tmp_path) -> None:
     assert result["Electricity Production GJ"].tolist() == [3600, 7200, 3600, 100]
 
 
-def test_read_power_station_workbook_uses_submitted_sheet_and_header_offset(
+def test_read_power_station_workbook_uses_historical_sheet_and_header_offset(
     tmp_path,
 ) -> None:
     source = tmp_path / "power-stations.xlsx"
@@ -162,7 +162,7 @@ def test_read_power_station_workbook_uses_submitted_sheet_and_header_offset(
     assert result.equals(expected)
 
 
-def test_standardize_facility_name_matches_submitted_integration_rules() -> None:
+def test_standardize_facility_name_matches_historical_integration_rules() -> None:
     source = pd.Series(
         [
             "Mugga Lane LFG Power Station",

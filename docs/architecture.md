@@ -67,17 +67,17 @@ The batch path preserves verified source-cleaning behavior and exposes seven Dat
 
 ### ABS regional data
 
-The pipeline discovers the Australian Bureau of Statistics (ABS) workbook from the official 2011–24 methodology page. It downloads the workbook to ignored local storage and applies the submitted header and column-normalization rules.
+The pipeline discovers the Australian Bureau of Statistics (ABS) workbook from the official 2011–24 methodology page. It downloads the workbook to ignored local storage and applies the historical header and column-normalization rules.
 
 Table 1 retains region/year grain. Integration selects state codes `1` through `8`. Table 2 retains Statistical Area Level 2 (SA2)/year grain before state/year aggregation.
 
 ![Verified ABS 2024 state chart](images/abs_business_by_state_2024.png)
 
-The baseline chart preserves label-only selection from the submitted analysis. Ten rows map to eight displayed labels because three Australian Capital Territory geography levels overlap. The chart documents that behavior instead of presenting it as a corrected eight-row analysis.
+The baseline chart preserves label-only selection from the historical analysis. Ten rows map to eight displayed labels because three Australian Capital Territory geography levels overlap. The chart documents that behavior instead of presenting it as a corrected eight-row analysis.
 
 ### NGER and power station data
 
-Public Clean Energy Regulator (CER) discovery and cleaning remain reproducible. The submitted persistent geocoding cache is missing, so fresh external coordinates cannot prove strict equivalence and may incur service cost or rate limits.
+Public Clean Energy Regulator (CER) discovery and cleaning remain reproducible. The historical persistent geocoding cache is missing, so fresh external coordinates cannot prove strict equivalence and may incur service cost or rate limits.
 
 The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritative private augmented snapshots. Local copies remain ignored and never enter the GitHub candidate.
 
@@ -85,7 +85,7 @@ The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritati
 
 ### Cross-source integration
 
-The integration preserves the submitted match order:
+The integration preserves the historical match order:
 
 1. Match state, standardized fuel, and standardized facility name
 2. Match state, standardized fuel, and the first three significant name words
@@ -93,11 +93,11 @@ The integration preserves the submitted match order:
 
 Both match tiers produce zero records for the verified snapshots. The final 4,913-row table concatenates unmatched rows and must not be presented as successful entity resolution.
 
-ABS context uses the submitted nearest-year rule. Table 2 count fields are summed by state/year, while percentage fields use an unweighted mean.
+ABS context uses the historical nearest-year rule. Table 2 count fields are summed by state/year, while percentage fields use an unweighted mean.
 
 ## Spatial energy warehouse
 
-PostgreSQL replaces the submitted local DuckDB lifecycle and adds a narrow mutation boundary. The portfolio version uses schema `energy_core` inside database `australian_energy_portfolio`.
+PostgreSQL replaces the historical local DuckDB lifecycle and adds a narrow mutation boundary. The portfolio version uses schema `energy_core` inside database `australian_energy_portfolio`.
 
 The persistence layer enforces these rules:
 

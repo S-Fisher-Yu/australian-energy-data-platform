@@ -203,7 +203,7 @@ def add_energy_core_geometry(
     engine: Engine,
     tables: Mapping[str, tuple[str, str]] | None = None,
 ) -> dict[str, tuple[int, int]]:
-    """Add and populate SRID 4326 points on the four submitted spatial tables."""
+    """Add and populate SRID 4326 points on the four historical spatial tables."""
 
     geometry_tables = dict(tables or DEFAULT_GEOMETRY_TABLES)
     if any(
@@ -269,6 +269,22 @@ def create_or_refresh_facility_metadata_view(
     with engine.begin() as connection:
         for statement in _iter_sql_statements(sql_path):
             connection.execute(text(statement))
+
+
+def drop_facility_metadata_view_for_rebuild(engine: Engine) -> bool:
+    """Drop only the exact project metadata view after database verification."""
+
+    verify_project_connection(engine)
+    with engine.begin() as connection:
+        exists = connection.execute(
+            text("SELECT to_regclass('energy_core.facility_metadata_mv')")
+        ).scalar_one()
+        if exists is None:
+            return False
+        connection.execute(
+            text("DROP MATERIALIZED VIEW energy_core.facility_metadata_mv")
+        )
+    return True
 
 
 def energy_core_table_summary(engine: Engine) -> pd.DataFrame:

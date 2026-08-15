@@ -7,6 +7,7 @@ import pytest
 import pandas as pd
 from sqlalchemy import text
 
+import australian_energy.batch.database as database
 from australian_energy.batch.database import (
     DatabaseSafetyError,
     add_energy_core_geometry,
@@ -191,3 +192,46 @@ def test_database_mutation_helpers_are_project_scoped() -> None:
         add_energy_core_geometry(object(), tables={"outside": ("lon", "lat")})
     with pytest.raises(FileNotFoundError):
         create_or_refresh_facility_metadata_view(object(), Path("missing.sql"))
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_view_dependency_helper_targets_only_the_exact_project_view(
+    monkeypatch, existing
+) -> None:
+    assert hasattr(database, "drop_facility_metadata_view_for_rebuild")
+    statements: list[str] = []
+
+    class ScalarResult:
+        def scalar_one(self):
+            return "energy_core.facility_metadata_mv" if existing else None
+
+    class Connection:
+        def execute(self, statement):
+            statements.append(str(statement))
+            return ScalarResult()
+
+    class Transaction:
+        def __enter__(self):
+            return Connection()
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+    class Engine:
+        def begin(self):
+            return Transaction()
+
+    engine = Engine()
+    verified: list[object] = []
+    monkeypatch.setattr(database, "verify_project_connection", verified.append)
+
+    removed = database.drop_facility_metadata_view_for_rebuild(engine)
+
+    assert removed is existing
+    assert verified == [engine]
+    assert statements[0] == "SELECT to_regclass('energy_core.facility_metadata_mv')"
+    assert statements[1:] == (
+        ["DROP MATERIALIZED VIEW energy_core.facility_metadata_mv"]
+        if existing
+        else []
+    )

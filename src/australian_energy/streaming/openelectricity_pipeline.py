@@ -1,4 +1,4 @@
-"""Bounded OpenElectricity acquisition and submitted data materialization."""
+"""Bounded OpenElectricity acquisition and historical data materialization."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ PUBLISHING_COLUMNS = [
 def validate_request_window(
     date_start: str, date_end: str, interval: str = INTERVAL
 ) -> None:
-    """Enforce the submitted five-minute request and official eight-day bound."""
+    """Enforce the historical five-minute request and official eight-day bound."""
 
     if interval != INTERVAL:
         raise ValueError("The strict baseline requires a 5m interval")
@@ -256,7 +256,7 @@ class OpenElectricityClient:
 
 
 def flatten_facility_records(payload: dict[str, Any]) -> pd.DataFrame:
-    """Expand the facilities response to the submitted facility-unit grain."""
+    """Expand the facilities response to the historical facility-unit grain."""
 
     validated = _validate_payload(payload, "facilities")
     rows: list[dict[str, Any]] = []
@@ -457,7 +457,7 @@ def integrate_facility_timeseries(
 
 
 def materialize_publishing_frame(integrated: pd.DataFrame) -> pd.DataFrame:
-    """Apply the submitted 13-column filtering, typing, deduplication, and sort."""
+    """Apply the historical 13-column filtering, typing, deduplication, and sort."""
 
     require_columns(integrated, PUBLISHING_COLUMNS, "integrated OpenElectricity data")
     result = integrated.dropna(
@@ -504,7 +504,7 @@ def materialize_publishing_frame(integrated: pd.DataFrame) -> pd.DataFrame:
 
 
 def validate_publishing_frame(frame: pd.DataFrame) -> None:
-    """Fail on drift in the submitted MQTT publishing data contract."""
+    """Fail on drift in the historical MQTT publishing data contract."""
 
     if frame.columns.tolist() != PUBLISHING_COLUMNS:
         raise DataContractError(

@@ -22,7 +22,7 @@ from australian_energy.quality import (
 ABS_TABLE1_SHAPE = (29_090, 127)
 ABS_TABLE2_SHAPE = (5_470, 115)
 ABS_VALID_YEARS = frozenset({2011, *range(2016, 2025)})
-SUBMITTED_STATE_ORDER = (
+BASELINE_STATE_ORDER = (
     "New South Wales",
     "Victoria",
     "Queensland",
@@ -94,7 +94,7 @@ def clean_abs_table(
     sheet_name: str,
     header_row: int = 6,
 ) -> pd.DataFrame:
-    """Extract the submitted ABS cleaning behavior for one workbook sheet."""
+    """Extract the historical ABS cleaning behavior for one workbook sheet."""
 
     frame = pd.read_excel(workbook, sheet_name=sheet_name, header=header_row)
     frame.columns = _standardize_column_names(frame.columns)
@@ -115,19 +115,19 @@ def clean_abs_table(
     return frame.reset_index(drop=True)
 
 
-def prepare_submitted_state_business_eda(
+def prepare_baseline_state_business_eda(
     table1: pd.DataFrame, year: int = 2024
 ) -> pd.DataFrame:
-    """Preserve the submitted label-only state selection, including overlaps."""
+    """Preserve the historical label-only state selection, including overlaps."""
 
     required = ["code", "label", "year", "total_number_of_businesses"]
     require_columns(table1, required, "ABS Table 1 EDA")
     selected = table1.loc[
-        (table1["year"] == year) & table1["label"].isin(SUBMITTED_STATE_ORDER),
+        (table1["year"] == year) & table1["label"].isin(BASELINE_STATE_ORDER),
         required,
     ].copy()
     selected["label"] = pd.Categorical(
-        selected["label"], categories=SUBMITTED_STATE_ORDER, ordered=True
+        selected["label"], categories=BASELINE_STATE_ORDER, ordered=True
     )
     return selected.sort_values("label").reset_index(drop=True)
 

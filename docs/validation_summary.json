@@ -287,7 +287,7 @@
         13
       ],
       "status": "EXPLAINED DIFFERENCE",
-      "note": "The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
+      "note": "The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
       "evidence": "data/processed/streaming/cleaned_data.csv"
     },
     {
@@ -296,7 +296,7 @@
       "expected": 353,
       "observed": 340,
       "status": "EXPLAINED DIFFERENCE",
-      "note": "The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
+      "note": "The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
       "evidence": "data/processed/streaming/cleaned_data.csv"
     },
     {
@@ -329,7 +329,7 @@
       "expected": 710406,
       "observed": 684884,
       "status": "EXPLAINED DIFFERENCE",
-      "note": "The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
+      "note": "The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed.",
       "evidence": "data/processed/streaming/cleaned_data.csv"
     },
     {

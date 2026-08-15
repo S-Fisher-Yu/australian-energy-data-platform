@@ -136,7 +136,7 @@ def test_dashboard_state_applies_five_second_render_throttle() -> None:
     assert state.ingest(payload_fixture(), now=105)
 
 
-def test_load_facility_metadata_uses_only_submitted_view_contract(monkeypatch) -> None:
+def test_load_facility_metadata_uses_only_historical_view_contract(monkeypatch) -> None:
     import australian_energy.streaming.dashboard as dashboard_module
 
     engine = object()

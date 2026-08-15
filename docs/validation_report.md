@@ -23,7 +23,7 @@ The only checkpoint labels used are `MATCH`, `EXPLAINED DIFFERENCE`, and `BLOCKE
 | `bounded_e2e_smoke` | COMPLETED | `python scripts/run_validation.py --network-smoke` | 3 messages received and 3 active markers | 4.656 |
 | `post_rebuild_full_suite` | COMPLETED | `python -m pytest tests -q` | 125 passed in 8.57s | 10.157 |
 
-## Submitted-versus-observed checkpoints
+## Reference-versus-observed checkpoints
 
 | Stage | Checkpoint | Expected | Observed | Classification | Note | Evidence |
 |---|---|---|---|---|---|---|
@@ -37,11 +37,11 @@ The only checkpoint labels used are `MATCH`, `EXPLAINED DIFFERENCE`, and `BLOCKE
 | `postgresql_postgis` | Final geometry coverage | `[4913, 4913]` | `[4913, 4913]` | **MATCH** | - | `energy_core PostgreSQL/PostGIS read-only query` |
 | `spatial_warehouse` | ABS1 and ABS2 non-null row coverage | `[2295, 4877]` | `[2295, 4877]` | **MATCH** | - | `energy_core PostgreSQL/PostGIS read-only query` |
 | `postgresql_postgis` | Facility metadata view rows | `874` | `874` | **MATCH** | - | `energy_core PostgreSQL/PostGIS read-only query` |
-| `openelectricity` | Historical materialization shape | `[710406, 13]` | `[684884, 13]` | **EXPLAINED DIFFERENCE** | The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
-| `openelectricity` | Historical facility count | `353` | `340` | **EXPLAINED DIFFERENCE** | The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
+| `openelectricity` | Historical materialization shape | `[710406, 13]` | `[684884, 13]` | **EXPLAINED DIFFERENCE** | The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
+| `openelectricity` | Historical facility count | `353` | `340` | **EXPLAINED DIFFERENCE** | The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
 | `openelectricity` | NEM region count | `5` | `5` | **MATCH** | - | `data/processed/streaming/cleaned_data.csv` |
 | `openelectricity` | Historical date window | `["2026-05-01T00:00:00+10:00", "2026-05-07T23:55:00+10:00"]` | `["2026-05-01T00:00:00+10:00", "2026-05-07T23:55:00+10:00"]` | **MATCH** | - | `data/processed/streaming/cleaned_data.csv` |
-| `openelectricity` | Publishing rows | `710406` | `684884` | **EXPLAINED DIFFERENCE** | The submitted run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
+| `openelectricity` | Publishing rows | `710406` | `684884` | **EXPLAINED DIFFERENCE** | The dated reference run selected the then-current operating roster; the 2026-08-08 rerun used the same logic after facility statuses changed. | `data/processed/streaming/cleaned_data.csv` |
 | `mqtt_streaming` | MQTT smoke count | `3` | `3` | **MATCH** | - | `isolated public MQTT /smoke/ topic and local dashboard state` |
 | `interactive_dashboard` | Dashboard received messages | `3` | `3` | **MATCH** | - | `isolated public MQTT /smoke/ topic and local dashboard state` |
 | `interactive_dashboard` | Dashboard active markers | `3` | `3` | **MATCH** | - | `isolated public MQTT /smoke/ topic and local dashboard state` |
@@ -62,4 +62,4 @@ The only checkpoint labels used are `MATCH`, `EXPLAINED DIFFERENCE`, and `BLOCKE
 - EXPLAINED DIFFERENCE: 3
 - BLOCKED BY MISSING ACCESS: 0
 
-OpenElectricity row/facility differences are attributable to the submitted current-operating-roster selection being rerun after source status changes. No rows were fabricated to force the historical checkpoint.
+OpenElectricity row/facility differences are attributable to the historical current-operating-roster selection being rerun after source status changes. No rows were fabricated to force the historical checkpoint.

@@ -19,7 +19,7 @@
 | `std_ps` | 36 × 14 | Accredited Power Station snapshot | `facility_name_std`, `state_std`, `fuel_std` | Undated snapshot; duplicate keys are reduced before matching |
 | `std_abs1_states` | 80 × 128 | State/year | `state_std`, `year` | Only ABS codes `1`–`8` enter this integration layer |
 | `std_abs2_states` | 5,470 × 116 | SA2/year | `code`, `year`; state derived as first code character | Lower-grain percentage fields are not additive |
-| `int_nger_ps` | 4,913 × 34 | Mixed NGER facility/year and Power Station snapshot | Submitted match fields plus `match_quality` | Zero exact and zero fallback matches; all rows are source-only |
+| `int_nger_ps` | 4,913 × 34 | Mixed NGER facility/year and Power Station snapshot | Historical match fields plus `match_quality` | Zero exact and zero fallback matches; all rows are source-only |
 | `abs2_state_agg` | 90 × 114 | State/year | `state_std`, `abs_year` | Counts are summed; percentages use an unweighted mean |
 | `final_integrated` | 4,913 × 155 | Mixed facility/year and undated station rows with repeated state/year context | No safe single key | ABS values repeat across facilities and must not be summed over rows |
 
@@ -69,22 +69,22 @@ The private strict-baseline `NGER_FINAL.csv` has these 16 fields:
 | `year_start` | integer year | Start year of the NGER reporting period |
 | `reporting_year` | text | Original reporting-period label |
 | `state` | text | Normalized Australian state/territory |
-| `formatted_address` | text | Address used by the submitted augmentation |
+| `formatted_address` | text | Address used by the historical augmentation |
 | `reporting_entity` | text | Reporting corporation/entity |
 | `facility_name` | text | Published facility name |
-| `type` | text | Submitted NGER record type |
+| `type` | text | Historical NGER record type |
 | `electricity_gj` | numeric, GJ | Reported electricity/energy measure retained by the baseline |
 | `electricity_mwh` | numeric, MWh | Electricity production converted/normalized to MWh |
 | `scope1_tco2e` | numeric, tCO2-e | Scope 1 emissions |
 | `scope2_tco2e` | numeric, tCO2-e | Scope 2 emissions |
-| `total_emissions_tco2e` | numeric, tCO2-e | Submitted total emissions field |
+| `total_emissions_tco2e` | numeric, tCO2-e | Historical total emissions field |
 | `emission_intensity_tco2e_per_mwh` | numeric | Reported or baseline-filled emissions intensity |
-| `primary_fuel` | text | Submitted primary-fuel classification |
-| `lat` | numeric degrees | Latitude from the submitted augmentation |
-| `lon` | numeric degrees | Longitude from the submitted augmentation |
+| `primary_fuel` | text | Historical primary-fuel classification |
+| `lat` | numeric degrees | Latitude from the historical augmentation |
+| `lon` | numeric degrees | Longitude from the historical augmentation |
 
 Missing intensity is filled using total emissions divided by electricity MWh,
-matching the submission. This may differ from a scope-1-only intensity and is a
+matching the dated reference. This may differ from a scope-1-only intensity and is a
 documented baseline limitation.
 
 ## Power station augmented snapshot
@@ -95,12 +95,12 @@ The private strict-baseline `PS_FINAL.csv` has these eight fields:
 |---|---|---|
 | `state` | text | Published state, normalized during integration |
 | `postcode` | text | Published postcode |
-| `formatted_address` | text | Address used by the submitted augmentation |
+| `formatted_address` | text | Address used by the historical augmentation |
 | `station_name` | text | Accredited station/project name |
 | `capacity_mw` | numeric, MW | Published installed/accredited capacity |
 | `fuel_source` | text | Published renewable fuel/source category |
-| `lat` | numeric degrees | Latitude from the submitted augmentation |
-| `lon` | numeric degrees | Longitude from the submitted augmentation |
+| `lat` | numeric degrees | Latitude from the historical augmentation |
+| `lon` | numeric degrees | Longitude from the historical augmentation |
 
 ## Cross-source integration fields
 
@@ -111,11 +111,11 @@ The private strict-baseline `PS_FINAL.csv` has these eight fields:
 | `facility_name_std` | Lowercased name after selected facility-type phrases, punctuation, and extra whitespace are removed |
 | `name_key` | First three significant standardized-name words after a small stop-word removal |
 | `state_std` | Normalized state abbreviation |
-| `fuel_std` | Submitted NGER fuel text or mapped Power Station fuel text |
+| `fuel_std` | Historical NGER fuel text or mapped Power Station fuel text |
 | `ps_*` | Power Station-side fields renamed before matching to preserve provenance |
 | `match_quality` | `exact`, `core_word`, `nger_only`, or `ps_only` |
 
-Fuel mappings preserve the submission, including `Coal → Black Coal` and
+Fuel mappings preserve the dated reference, including `Coal → Black Coal` and
 `Biomass → Bagasse`. These mappings are compatibility rules, not a general fuel
 taxonomy.
 
@@ -154,7 +154,7 @@ kilometres.
 
 The ignored `cleaned_data.csv` has facility/time grain and exactly 13 columns.
 The candidate key `(timestamp, facility_code)` is duplicate-free after the
-submitted `keep='last'` rule.
+historical `keep='last'` rule.
 
 | Field | Type / unit | Meaning |
 |---|---|---|

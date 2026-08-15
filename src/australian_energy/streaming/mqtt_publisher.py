@@ -62,7 +62,7 @@ def mqtt_reason_code_value(reason_code: Any) -> int:
 
 
 def record_to_payload(row: pd.Series) -> dict[str, str | float]:
-    """Convert one validated publishing row to the submitted MQTT payload."""
+    """Convert one validated publishing row to the historical MQTT payload."""
 
     require_columns(
         pd.DataFrame([row]), PUBLISHING_COLUMNS, "MQTT publishing record"

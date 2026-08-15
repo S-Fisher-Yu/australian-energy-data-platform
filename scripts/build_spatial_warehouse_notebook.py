@@ -1,5 +1,6 @@
 """Build the public spatial warehouse notebook."""
 
+import hashlib
 from pathlib import Path
 
 import nbformat as nbf
@@ -14,12 +15,21 @@ OUTPUT_PATH = (
 )
 
 
+def stable_cell_id(cell_type: str, text: str) -> str:
+    payload = f"{cell_type}\0{text.strip()}".encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
 def markdown(text: str) -> nbf.NotebookNode:
-    return nbf.v4.new_markdown_cell(text.strip())
+    cell = nbf.v4.new_markdown_cell(text.strip())
+    cell["id"] = stable_cell_id("markdown", text)
+    return cell
 
 
 def code(text: str) -> nbf.NotebookNode:
-    return nbf.v4.new_code_cell(text.strip())
+    cell = nbf.v4.new_code_cell(text.strip())
+    cell["id"] = stable_cell_id("code", text)
+    return cell
 
 
 notebook = nbf.v4.new_notebook(
@@ -38,12 +48,12 @@ notebook.cells = [
         """
 # Spatial energy warehouse in PostgreSQL/PostGIS
 
-This notebook reproduces the submitted NGER–Power Station matching and ABS
+This notebook reproduces the historical NGER–Power Station matching and ABS
 context joins, then migrates the materialized layers from DuckDB to the
 dedicated local PostgreSQL database `australian_energy_portfolio`, schema
 `energy_core`.
 
-The migration changes persistence technology only. The submitted matching
+The migration changes persistence technology only. The historical matching
 order, nearest-year mapping, aggregation rules, mixed grain, and zero-match
 baseline remain unchanged.
 """
@@ -58,15 +68,13 @@ from sqlalchemy import text
 
 from australian_energy.batch.database import (
     ALLOWED_REPLACEMENT_TABLES,
-    add_energy_core_geometry,
     energy_core_table_summary,
     connect_project_database,
-    create_or_refresh_facility_metadata_view,
     nearest_facility_distances,
 )
 from australian_energy.batch.integration import (
     build_batch_tables,
-    persist_energy_core,
+    rebuild_energy_core_warehouse,
 )
 from australian_energy.batch.facility_pipeline import (
     load_baseline_augmented_data,
@@ -127,7 +135,7 @@ Matching is deliberately not improved:
 2. first three significant words within the same state and fuel; then
 3. retain unmatched NGER rows and append unused Power Station rows.
 
-The submitted result has no successful source-level facility matches. That is
+The historical result has no successful source-level facility matches. That is
 an important finding, not an error to conceal.
 """
     ),
@@ -236,9 +244,7 @@ sorted(existing_before)
     ),
     code(
         """
-persist_energy_core(engine, tables)
-geometry_coverage = add_energy_core_geometry(engine)
-create_or_refresh_facility_metadata_view(engine, SQL_PATH)
+geometry_coverage = rebuild_energy_core_warehouse(engine, tables, SQL_PATH)
 
 assert geometry_coverage["final_integrated"] == (4_913, 4_913)
 geometry_coverage
@@ -248,7 +254,7 @@ geometry_coverage
         """
 ## 5. Verify PostgreSQL/PostGIS and the dashboard metadata contract
 
-`facility_metadata_mv` was missing from the submission. Its definition is
+`facility_metadata_mv` was missing from the historical reference. Its definition is
 reconstructed from the dashboard lookup fields: Power Station metadata has
 priority, followed by the latest unique NGER facility for a normalized
 name/state key.

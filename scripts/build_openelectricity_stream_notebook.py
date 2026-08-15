@@ -48,14 +48,14 @@ notebook.cells = [
         """
 # OpenElectricity acquisition and MQTT publisher
 
-This notebook reconstructs the submitted May 2026 OpenElectricity pipeline and
+This notebook reconstructs the dated May 2026 OpenElectricity pipeline and
 its 13-column publishing contract. The API key is read only from the
 project-local `.env`, sent only in the Authorization header, and never printed,
 stored in a URL, or written to a cache.
 
 The strict historical request is `[2026-05-01, 2026-05-08)` at five-minute
 resolution. OpenElectricity documents an eight-day maximum for five-minute
-queries and at most 30 facility codes per request; the submitted conservative
+queries and at most 30 facility codes per request; the historical conservative
 batch size of 29 is preserved.
 """
     ),
@@ -171,7 +171,7 @@ else:
         """
 ## 2. Deterministic facility and market integration
 
-The submitted transformation pivots unit-level power and emissions, joins unit
+The historical transformation pivots unit-level power and emissions, joins unit
 metadata, sums units to the facility-time grain, concatenates unique unit and
 fueltech identifiers, and then left-joins regional market price and demand.
 """
@@ -195,7 +195,7 @@ pd.DataFrame(
     ),
     markdown(
         """
-## 3. Submitted 13-column publishing contract
+## 3. Historical 13-column publishing contract
 
 Rows without map metadata or required dynamic/market values are removed,
 missing registered capacity is filled with zero, duplicate timestamp/facility
@@ -233,14 +233,14 @@ else:
     ),
     markdown(
         """
-## 4. Submitted and current historical checkpoints
+## 4. Reference and current historical checkpoints
 
-The submitted executed notebook reported 353 facilities, 710,406 rows, 13
+The dated reference notebook reported 353 facilities, 710,406 rows, 13
 columns, five NEM regions, and timestamps from 2026-05-01 00:00 through
 2026-05-07 23:55 at UTC+10. The bounded 2026-08-08 rerun produced 340
 facilities and 684,884 rows for the same time window and regions. The
 reconstruction log attributes the difference to source-register revision: the
-submitted logic selects historical records using each run date's *current*
+historical logic selects records using each run date's *current*
 operating-facility roster. The current values are disclosed rather than patched
 to force the historical row count.
 """
@@ -249,7 +249,7 @@ to force the historical row count.
         """
 ## 5. MQTT baseline configuration and ordered publisher input
 
-The submitted public HiveMQ endpoint, base topic, 0.1-second inter-message
+The historical public HiveMQ endpoint, base topic, 0.1-second inter-message
 delay, and 60-second replay delay are preserved. At the current 684,884 rows,
 the configured delay alone makes one full round approximately 19.0 hours; no
 full round is claimed here.
@@ -348,7 +348,7 @@ publisher_configuration
         """
 ## 6. Explicit MQTT connection lifecycle
 
-The broker uses the submitted plaintext MQTT port 1883. Only public energy
+The broker uses the historical plaintext MQTT port 1883. Only public energy
 records are published; no API key or database credential enters the payload,
 state file, log, topic, or client configuration. This plaintext transport is a
 baseline limitation recorded for later review.
