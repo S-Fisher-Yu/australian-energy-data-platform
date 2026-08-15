@@ -16,7 +16,7 @@ This project integrates Australian business, emissions, power-station, geospatia
 | Spatial warehouse | A 4,913-row analytical table with complete geometry coverage in the verified baseline. |
 | Streaming | A bounded smoke path published and received exactly three MQTT messages. |
 | Dashboard | Three active facility markers with metric switching, filters, market values, and popups. |
-| Validation | Latest successful committed candidate snapshot, generated 2026-08-15: 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. |
+| Validation | Latest successful repository validation snapshot, generated 2026-08-15: 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. |
 
 ## Contents
 
@@ -122,7 +122,7 @@ The bounded end-to-end smoke path published and received exactly three MQTT mess
 
 ### Validation Evidence
 
-The [full validation report](docs/validation_report.md) is the latest successful committed candidate snapshot, generated 2026-08-15. It records 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. The 3 explained differences come from the documented OpenElectricity operating-roster drift; because upstream sources remain mutable, future reruns may differ again.
+The [full validation report](docs/validation_report.md) is the latest successful repository validation snapshot, generated 2026-08-15. It records 15 matched checkpoints, 3 explained source differences, 0 blocked checks, 5 completed Notebooks, and 125 passed post-rebuild tests. The 3 explained differences come from the documented OpenElectricity operating-roster drift; because upstream sources remain mutable, future reruns may differ again.
 
 ## Use, Reproduce, and Verify
 
@@ -132,7 +132,7 @@ Start with the least invasive path that answers your question. Commands appear o
 
 | Path | Scope | Network or database effect |
 | --- | --- | --- |
-| [Review committed evidence](#path-1--review-committed-evidence) | Inspect the public images, Notebooks, documentation, and dated validation evidence. | None |
+| [Review repository evidence](#path-1--review-repository-evidence) | Inspect the public images, Notebooks, documentation, and dated validation evidence. | None |
 | [Safe local validation](#path-2--safe-local-validation) | Install the project and run the documentation/privacy plus validation-orchestration contract tests. | No PostgreSQL connection, network access, Notebook execution, table replacement, or validation-report rewrite. |
 | [Public-source partial rerun](#path-3--public-source-and-bounded-streaming-workflow) | Reacquire ABS data, rerun the fixed OpenElectricity historical window against the provider's currently visible roster, and stop after a bounded Notebook 04 publisher smoke. | Controlled local file writes plus optional bounded HTTP/MQTT access; no database build or dashboard. |
 | [Strict historical baseline](#path-4--strict-historical-baseline) | Rebuild the dated batch/spatial baseline, optionally run the dashboard, then run the complete database-backed verification. | Requires local files that are not distributed in this repository; Notebook 03 replaces only seven allowlisted project tables after explicit opt-in. |
@@ -178,9 +178,9 @@ Use [`.env.example`](.env.example) only as the template for the ignored local `.
 
 Reusable modules contain the tested logic; the Notebooks present it in execution order. The two streaming Notebook builders keep generated code and narrative synchronized.
 
-<a id="path-1--review-committed-evidence"></a>
+<a id="path-1--review-repository-evidence"></a>
 
-### Path 1 — Review Committed Evidence
+### Path 1 — Review Repository Evidence
 
 No setup is required. Start with the three figures and conclusions in [Outcomes and Interpretation](#outcomes-and-interpretation), then inspect the five linked Notebooks in the later paths and the dated [validation report](docs/validation_report.md). This path verifies what the repository documents; it does not claim that code has run on your computer.
 
@@ -336,7 +336,7 @@ try {
 }
 ```
 
-**Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the exact topic copied from window 1; its base remains `australian-energy/facility`, so the override stays inside the required `/smoke/` namespace. **Cost or side effect:** three public-broker messages and one local executed Notebook; `finally` clears the publisher switches, base `MQTT_TOPIC`, and copied shell variable. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the committed dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
+**Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the exact topic copied from window 1; its base remains `australian-energy/facility`, so the override stays inside the required `/smoke/` namespace. **Cost or side effect:** three public-broker messages and one local executed Notebook; `finally` clears the publisher switches, base `MQTT_TOPIC`, and copied shell variable. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the recorded dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
 
 #### Complete database-backed verification
 
@@ -354,7 +354,7 @@ Then generate a new evidence reconciliation report:
 .\.venv\Scripts\python.exe scripts\run_validation.py
 ```
 
-**Purpose:** reconcile the prepared local artifacts and database against the documented checkpoints. **Runs:** ordered focused stages, the complete pytest suite again, read-only checkpoint collection from local files/PostgreSQL, and Markdown/JSON report rendering. **Cost or side effect:** the default command connects to local PostgreSQL but does not enable network smoke, execute Notebooks, or replace tables; a successful run rewrites `docs/validation_report.md` and `docs/validation_summary.json`; only a failed run that reaches summary rendering writes diagnostics under ignored `logs/validation_failed/` while preserving those public files. Configuration loading, lock acquisition, or an unrecoverable startup error can exit earlier; use the terminal error as the diagnostic source. **Output:** a fresh dated validation report and machine-readable summary; unavailable optional evidence remains explicit. **Success check:** no stage is `FAILED`, the database/view checkpoints match, and every remaining `BLOCKED` or explained difference is read before citing the report. **Supports:** a dated statement about the evidence available in this completed local run, not an inference from the committed snapshot.
+**Purpose:** reconcile the prepared local artifacts and database against the documented checkpoints. **Runs:** ordered focused stages, the complete pytest suite again, read-only checkpoint collection from local files/PostgreSQL, and Markdown/JSON report rendering. **Cost or side effect:** the default command connects to local PostgreSQL but does not enable network smoke, execute Notebooks, or replace tables; a successful run rewrites `docs/validation_report.md` and `docs/validation_summary.json`; only a failed run that reaches summary rendering writes diagnostics under ignored `logs/validation_failed/` while preserving those public files. Configuration loading, lock acquisition, or an unrecoverable startup error can exit earlier; use the terminal error as the diagnostic source. **Output:** a fresh dated validation report and machine-readable summary; unavailable optional evidence remains explicit. **Success check:** no stage is `FAILED`, the database/view checkpoints match, and every remaining `BLOCKED` or explained difference is read before citing the report. **Supports:** a dated statement about the evidence available in this completed local run, not an inference from the recorded snapshot.
 
 ### Success Criteria and Evidence Map
 
@@ -364,7 +364,7 @@ Then generate a new evidence reconciliation report:
 | Facility baseline | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | Both local snapshot shapes and quality contracts pass. | The private dated facility inputs are internally consistent. |
 | Spatial warehouse | `energy_core` plus `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | Seven tables and the metadata view exist; geometry checks pass. | The dedicated PostgreSQL/PostGIS warehouse was rebuilt. |
 | MQTT smoke | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | Exactly three publishes are acknowledged on the unique topic. | The bounded publisher works. |
-| Dashboard | Path 4 Notebook 05 and the [committed dashboard evidence](#streaming-and-dashboard-evidence) above | The verified 874-row metadata view loads before three messages become three markers; controls, filters, values, and popups respond. | The subscriber and interactive map work together after the warehouse prerequisite; Path 3 alone does not support this conclusion. |
+| Dashboard | Path 4 Notebook 05 and the [recorded dashboard evidence](#streaming-and-dashboard-evidence) above | The verified 874-row metadata view loads before three messages become three markers; controls, filters, values, and popups respond. | The subscriber and interactive map work together after the warehouse prerequisite; Path 3 alone does not support this conclusion. |
 | Validation | Path 4 full-suite summary plus [`docs/validation_report.md`](docs/validation_report.md) and [`docs/validation_summary.json`](docs/validation_summary.json) | The PostgreSQL-backed 874-row view contract passes, no report stage is `FAILED`, and unavailable local-only evidence is identified rather than invented. | The complete prepared-baseline contracts pass, and the report describes only the evidence available to that run. |
 
 ## Limitations and Reproduction Boundaries

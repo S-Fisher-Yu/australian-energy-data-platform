@@ -37,4 +37,4 @@ Apply these rules to every local run:
 - Verify paths before moving local data between legacy and portfolio directories
 - Check current source terms before redistributing derived data
 
-Run `git status --short` before every commit. Generated data must remain absent from the tracked candidate.
+Run `git status --short` before every commit. Generated data must remain absent from the repository contents.

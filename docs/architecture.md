@@ -79,7 +79,7 @@ The baseline chart preserves label-only selection from the historical analysis. 
 
 Public Clean Energy Regulator (CER) discovery and cleaning remain reproducible. The historical persistent geocoding cache is missing, so fresh external coordinates cannot prove strict equivalence and may incur service cost or rate limits.
 
-The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritative private augmented snapshots. Local copies remain ignored and never enter the GitHub candidate.
+The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritative private augmented snapshots. Local copies remain ignored and never enter the repository contents.
 
 ![Verified NGER and power station snapshots](images/nger_power_station_baseline.png)
 

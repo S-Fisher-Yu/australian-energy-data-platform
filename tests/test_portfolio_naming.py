@@ -550,7 +550,7 @@ def test_readme_validation_evidence_matches_the_committed_summary() -> None:
         assert fact in chinese_key_results
         assert fact in chinese_outcomes
 
-    assert "latest successful committed candidate snapshot" in english_outcomes
+    assert "latest successful repository validation snapshot" in english_outcomes
     assert "unobserved current run" not in english_outcomes
     assert "older snapshot" not in english_outcomes
     assert "future reruns may differ again" in english_outcomes
@@ -913,7 +913,7 @@ def test_public_narrative_omits_non_project_provenance() -> None:
     assert offenders == {}
 
 
-def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
+def test_tracked_repository_omits_personal_identifiers_and_secrets() -> None:
     project_root = Path(__file__).resolve().parents[1]
     git_safe_directory = project_root.resolve().as_posix()
     completed = subprocess.run(
@@ -937,6 +937,16 @@ def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
     framing_digests = {
         "e06f8cfc39f12aa98dffbc04587ed1a5cf4d65889ec9b02d4cf4b9b94df22e69",
         "293f1d2ee206a7cbebe633764a26ea455bd39f494a774a7289f8663da31916a2",
+        "3d83d3bdc1622ec8414b2540aa85f0b1664c360a01358e5519cad26261c25a44",
+        "39bbae91b1528922ac3646f1954545f3055f11fc9a2eccbe27178d18215937c1",
+        "daee6cb2bdb87043d6cbcc287277a65d94936b3f93b9bda3f0ead0cd03bd366c",
+        "3bf69670827efbe48bf4cb8a2cd0547e8a7c3119381bd331188c0c591ed1fca0",
+        "d142b1d54e3203a3048847c5451552c2aea2a1ede8ac7bc433b2343b69579727",
+        "237c477ed7d50dacc51c35c4e72cb783d5e4e2dc864ee8245464d5069a8b4fa1",
+        "eac6576c2259b5d88ef2322e35a8eb378a76bd1a45eda776364d841afb26b4b4",
+        "fb431d20cca6d3f2fd23927aecc76ab2765801566d1af36263066a95a00c4b66",
+        "342376680205dbde461488c7a24dd5ef99e01d79375088382509e651e6736d53",
+        "d0bee3b0e3357e828e5d7faac1109451975cca7efec836202e85a4294bf6599c",
     }
 
     for path in text_paths:
