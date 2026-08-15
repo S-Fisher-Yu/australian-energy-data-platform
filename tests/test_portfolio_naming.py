@@ -744,8 +744,9 @@ def test_public_narrative_omits_non_project_provenance() -> None:
 
 def test_public_candidate_omits_personal_identifiers_and_secrets() -> None:
     project_root = Path(__file__).resolve().parents[1]
+    git_safe_directory = project_root.resolve().as_posix()
     completed = subprocess.run(
-        ["git", "ls-files"],
+        ["git", "-c", f"safe.directory={git_safe_directory}", "ls-files"],
         cwd=project_root,
         capture_output=True,
         check=True,
