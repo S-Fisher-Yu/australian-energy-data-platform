@@ -62,7 +62,7 @@ ties resolve to the earlier year because available years are sorted.
 
 ## NGER augmented snapshot
 
-The private strict-baseline `NGER_FINAL.csv` has these 16 fields:
+The unpublished strict-baseline `NGER_FINAL.csv` has these 16 fields:
 
 | Field | Type / unit | Meaning |
 |---|---|---|
@@ -89,7 +89,7 @@ documented baseline limitation.
 
 ## Power station augmented snapshot
 
-The private strict-baseline `PS_FINAL.csv` has these eight fields:
+The unpublished strict-baseline `PS_FINAL.csv` has these eight fields:
 
 | Field | Type / unit | Meaning |
 |---|---|---|

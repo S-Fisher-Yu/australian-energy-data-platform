@@ -13,7 +13,7 @@ flowchart LR
         NGER["CER NGER publications"]
         PS["CER power stations"]
         OE["OpenElectricity API v4"]
-        SNAP["Private augmented snapshots"]
+        SNAP["Unpublished augmented snapshots"]
     end
 
     subgraph BATCH["Batch data foundation"]
@@ -79,7 +79,7 @@ The baseline chart preserves label-only selection from the historical analysis. 
 
 Public Clean Energy Regulator (CER) discovery and cleaning remain reproducible. The historical persistent geocoding cache is missing, so fresh external coordinates cannot prove strict equivalence and may incur service cost or rate limits.
 
-The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritative private augmented snapshots. Local copies remain ignored and never enter the repository contents.
+The baseline therefore treats `NGER_FINAL.csv` and `PS_FINAL.csv` as authoritative unpublished augmented snapshots. Local copies remain ignored and never enter the repository contents.
 
 ![Verified NGER and power station snapshots](images/nger_power_station_baseline.png)
 
@@ -97,7 +97,7 @@ ABS context uses the historical nearest-year rule. Table 2 count fields are summ
 
 ## Spatial energy warehouse
 
-PostgreSQL replaces the historical local DuckDB lifecycle and adds a narrow mutation boundary. The portfolio version uses schema `energy_core` inside database `australian_energy_portfolio`.
+PostgreSQL replaces the historical local DuckDB lifecycle and adds a narrow mutation boundary. The current implementation uses schema `energy_core` inside database `australian_energy_portfolio`.
 
 The persistence layer enforces these rules:
 
@@ -151,7 +151,7 @@ The metadata view contributes a normalized station-name membership set only. It 
 
 ## Trust and lifecycle boundaries
 
-The platform separates committed code from local state:
+The platform separates version-controlled code from local state:
 
 - `.env` contains local credentials and remains ignored
 - `data/raw`, `data/interim`, and `data/processed` contain ignored source and generated artifacts
@@ -177,4 +177,4 @@ The ordered checks cover:
 7. MQTT ordering and bounds
 8. Dashboard payload, state, and interface behavior
 
-The final validation compares `energy_core` with the retained local baseline schema through read-only queries. Publication stops if row counts, columns, geometry, or metadata-view results diverge without an approved explanation.
+The final validation compares `energy_core` with the retained local baseline schema through read-only queries. Any divergence remains explicit as a failed, blocked, or explained result rather than being presented as a match.

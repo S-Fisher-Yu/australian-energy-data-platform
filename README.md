@@ -137,7 +137,7 @@ Start with the least invasive path that answers your question. Commands appear o
 | [Public-source partial rerun](#path-3--public-source-and-bounded-streaming-workflow) | Reacquire ABS data, rerun the fixed OpenElectricity historical window against the provider's currently visible roster, and stop after a bounded Notebook 04 publisher smoke. | Controlled local file writes plus optional bounded HTTP/MQTT access; no database build or dashboard. |
 | [Strict historical baseline](#path-4--strict-historical-baseline) | Rebuild the dated batch/spatial baseline, optionally run the dashboard, then run the complete database-backed verification. | Requires local files that are not distributed in this repository; Notebook 03 replaces only seven allowlisted project tables after explicit opt-in. |
 
-The public-source partial rerun and the strict historical baseline answer different questions. A public clone can rerun available source logic, but a public clone cannot reproduce the private historical snapshots or guarantee identical values from changing upstream sources.
+The public-source partial rerun and the strict historical baseline answer different questions. A public clone can rerun available source logic, but a public clone cannot reproduce the unpublished historical snapshots or guarantee identical values from changing upstream sources.
 
 ### From Zero on Windows
 
@@ -287,7 +287,7 @@ Run the [public ABS stage](#public-abs-batch-stage) above as Notebook 01, then c
 | [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | Acquires, cleans, and validates the dated ABS workbook. Network download occurs only when the workbook is not cached. | Cleaned ABS tables and executed Notebook; success reaches the shape/quality checks. |
 | [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | Loads the two local snapshots, validates their shapes, and prepares facility outputs without re-geocoding. | Validated facility frames and executed Notebook; success reaches its data-contract summary. |
 
-**Purpose:** complete the dated batch inputs in their real dependency order. **Runs:** Notebook 02 after the linked Notebook 01 step. **Cost or side effect:** reads the two private local snapshots and writes an executed Notebook; no geocoding or database replacement. **Output:** all facility inputs required by Notebook 03. **Success check:** both the earlier Notebook 01 command and this Notebook 02 command exit 0. **Supports:** the batch portion of the strict baseline, subject to the source-version boundary stated above.
+**Purpose:** complete the dated batch inputs in their real dependency order. **Runs:** Notebook 02 after the linked Notebook 01 step. **Cost or side effect:** reads the two unpublished local snapshots and writes an executed Notebook; no geocoding or database replacement. **Output:** all facility inputs required by Notebook 03. **Success check:** both the earlier Notebook 01 command and this Notebook 02 command exit 0. **Supports:** the batch portion of the strict baseline, subject to the source-version boundary stated above.
 
 Verify `.env` still names `australian_energy_portfolio`, then explicitly allow only the seven project-table replacements for Notebook 03:
 
@@ -361,7 +361,7 @@ Then generate a new evidence reconciliation report:
 | Stage | Inspect after running | Successful observation | Conclusion supported |
 | --- | --- | --- | --- |
 | ABS batch | `data/processed/batch/` and `logs/notebooks/01_abs_business_data.executed.ipynb` | Two cleaned tables pass Notebook validation and the chart is rendered. | ABS acquisition, cleaning, and bounded EDA ran on the observed source version. |
-| Facility baseline | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | Both local snapshot shapes and quality contracts pass. | The private dated facility inputs are internally consistent. |
+| Facility baseline | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | Both local snapshot shapes and quality contracts pass. | The unpublished dated facility inputs are internally consistent. |
 | Spatial warehouse | `energy_core` plus `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | Seven tables and the metadata view exist; geometry checks pass. | The dedicated PostgreSQL/PostGIS warehouse was rebuilt. |
 | MQTT smoke | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | Exactly three publishes are acknowledged on the unique topic. | The bounded publisher works. |
 | Dashboard | Path 4 Notebook 05 and the [recorded dashboard evidence](#streaming-and-dashboard-evidence) above | The verified 874-row metadata view loads before three messages become three markers; controls, filters, values, and popups respond. | The subscriber and interactive map work together after the warehouse prerequisite; Path 3 alone does not support this conclusion. |
@@ -443,7 +443,7 @@ The repository publishes no complete raw datasets, locally retained processed sn
 平台围绕以下工程目标构建：
 
 1. 让批处理转换过程明确、可测试且可复现；
-2. 将分析层限制在专用的 PostgreSQL/PostGIS 边界内；
+2. 将分析层持久化到专用的 PostgreSQL/PostGIS 边界内；
 3. 凭据只保留在本地，网络、MQTT、订阅和数据表替换必须显式启用并受到有限参数约束；
 4. 每项公开结果都能追溯到验证记录或可观察的地图行为。
 
@@ -693,7 +693,7 @@ data/processed/batch/PS_FINAL.csv
 | [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | 获取、清洗并验证带日期的 ABS 工作簿；本地没有缓存时才会联网下载。 | 清洗后的 ABS 表和执行后 Notebook；成功时通过形状与质量检查。 |
 | [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | 加载两份本地快照，验证形状并准备设施结果，不重新地理编码。 | 通过契约检查的设施数据和执行后 Notebook。 |
 
-**用途：**按真实顺序完成带日期的批处理输入。**实际执行：**在已链接的 Notebook 01 步骤之后运行 Notebook 02。**成本或副作用：**读取两份本地私有快照并写出执行后 Notebook；不重新地理编码，也不替换数据库表。**输出：**Notebook 03 所需的完整设施输入。**成功检查：**先前的 Notebook 01 和本次 Notebook 02 命令退出码均为 0。**支持的结论：**在上述源版本边界内重建严格基线的批处理部分。
+**用途：**按真实顺序完成带日期的批处理输入。**实际执行：**在已链接的 Notebook 01 步骤之后运行 Notebook 02。**成本或副作用：**读取两份未公开的本地快照并写出执行后 Notebook；不重新地理编码，也不替换数据库表。**输出：**Notebook 03 所需的完整设施输入。**成功检查：**先前的 Notebook 01 和本次 Notebook 02 命令退出码均为 0。**支持的结论：**在上述源版本边界内重建严格基线的批处理部分。
 
 再次确认 `.env` 中的数据库名为 `australian_energy_portfolio`，再仅对 Notebook 03 临时允许七张项目表的替换：
 
@@ -767,7 +767,7 @@ try {
 | 阶段 | 运行后查看 | 成功现象 | 可以支持的结论 |
 | --- | --- | --- | --- |
 | ABS 批处理 | `data/processed/batch/` 和 `logs/notebooks/01_abs_business_data.executed.ipynb` | 两张清洗表通过 Notebook 验证，并生成图表。 | ABS 获取、清洗与有限 EDA 已在本次观察到的源版本上运行。 |
-| 设施基线 | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | 两份本地快照的形状和质量契约通过。 | 带日期的私有设施输入在内部一致。 |
+| 设施基线 | `logs/notebooks/02_emissions_and_power_stations.executed.ipynb` | 两份本地快照的形状和质量契约通过。 | 带日期的未公开设施输入在内部一致。 |
 | 空间仓库 | `energy_core` 和 `logs/notebooks/03_spatial_energy_warehouse.executed.ipynb` | 七张表和元数据视图存在，几何检查通过。 | 专用 PostgreSQL/PostGIS 仓库已重建。 |
 | MQTT 冒烟 | `logs/notebooks/04_mqtt_smoke.executed.ipynb` | 唯一 topic 上固定三次发布均获确认。 | 有明确边界的发布端可用。 |
 | 交互地图 | 路径 4 的 Notebook 05 和上文[已记录的地图证据](#流处理与交互地图证据) | 先成功加载经过验证的 874 行元数据视图，再由三条消息形成三个标记；切换、筛选、数值与弹窗均响应。 | 满足仓库前置条件后，订阅端和交互地图可以协同工作；路径 3 单独不能支持该结论。 |

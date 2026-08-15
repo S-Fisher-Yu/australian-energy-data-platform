@@ -698,7 +698,7 @@ def test_readme_documents_the_fixed_window_and_dashboard_prerequisite() -> None:
     chinese_path3 = numbered_path_section(chinese_use, "路径 3")
     chinese_path4 = numbered_path_section(chinese_use, "路径 4")
 
-    assert "public clone cannot reproduce the private historical snapshots" in english_use
+    assert "public clone cannot reproduce the unpublished historical snapshots" in english_use
     assert "仅下载公开仓库无法复现未公开的历史快照" in chinese_use
     assert "Path 2 does not require PostgreSQL" in numbered_path_section(
         english_use, "Path 2"
@@ -947,6 +947,14 @@ def test_tracked_repository_omits_personal_identifiers_and_secrets() -> None:
         "fb431d20cca6d3f2fd23927aecc76ab2765801566d1af36263066a95a00c4b66",
         "342376680205dbde461488c7a24dd5ef99e01d79375088382509e651e6736d53",
         "d0bee3b0e3357e828e5d7faac1109451975cca7efec836202e85a4294bf6599c",
+        "d799cfe0aed7db9a37217ef470622a5f9a325bc9927e1825affa2eaa5f5d9ff3",
+        "0995cd1c7fe422a763fcd29cca20617db54ed0dc59d4e6f252938260f11ff32f",
+        "51a47357ef576f6f762b3e9ef96c4624f4902316fab657fa4071e15ef549d054",
+        "6e65d784176177e4e9865bd21522461faa1db5bced2035aad1382741880fab4d",
+        "85cfb0e27a271fc98af044539f8f296ab0103011bd602974585a0887d6e89553",
+        "7ed79379a6f825138b3b4fe875152c852181e99805e36390fbbd8b33f3499418",
+        "a06e0563c3bf2ed2e8d2de6ba17343016231dd26a65f8e9a865f91b3c8023d55",
+        "c9569ad6cb5594fab45143d16dd200a16f8cae3dbfe1e5b8544171737ddd0acd",
     }
 
     for path in text_paths:
