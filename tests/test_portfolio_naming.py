@@ -676,6 +676,27 @@ def test_readme_scopes_commands_and_explanations_to_each_bilingual_path() -> Non
         assert r".\.venv\Scripts\python.exe scripts\run_validation.py" not in path2
 
 
+def test_path_one_navigation_matches_the_actual_figure_locations() -> None:
+    project_root = Path(__file__).resolve().parents[1]
+    readme = (project_root / "README.md").read_text(encoding="utf-8")
+    english_anchor = readme.index('<a id="english"></a>')
+    chinese_anchor = readme.index('<a id="中文"></a>')
+    english_use = h2_section(
+        readme[english_anchor:chinese_anchor], "Use, Reproduce, and Verify"
+    )
+    chinese_use = h2_section(readme[chinese_anchor:], "使用、复现与验证")
+    english_path1 = numbered_path_section(english_use, "Path 1")
+    chinese_path1 = numbered_path_section(chinese_use, "路径 1")
+
+    assert (
+        "the dashboard image at the top of this README and the two figures and "
+        "conclusions in [Outcomes and Interpretation]"
+    ) in english_path1
+    assert (
+        "README 顶部的交互地图，再阅读[成果与解释](#成果与解释)中的两张图和结论"
+    ) in chinese_path1
+
+
 def test_readme_relative_file_links_exist() -> None:
     project_root = Path(__file__).resolve().parents[1]
     readme = (project_root / "README.md").read_text(encoding="utf-8")

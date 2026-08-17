@@ -57,7 +57,7 @@ Raw downloads, generated datasets, locally retained baseline evidence, database 
 
 ### End-to-End Architecture
 
-The platform has a batch-and-spatial path and a streaming path. They meet at the interactive map: PostgreSQL supplies a read-only station-name membership set, while MQTT supplies the latest public energy observations.
+The platform has a batch-and-spatial path and a streaming path. They meet at the interactive map: PostgreSQL supplies a read-only set of known station names for membership checks, while MQTT supplies the latest public energy observations.
 
 ```mermaid
 flowchart LR
@@ -92,13 +92,13 @@ The mutation boundary accepts only the dedicated `australian_energy_portfolio` d
 
 ### Streaming and MQTT Controls
 
-Notebook 04 uses `openelectricity_pipeline` to validate a bounded May 2026 request, fetch facility codes in batches of at most 29, require every batch to succeed, and materialize a deterministic 13-column frame at `(timestamp, facility_code)` grain. The API key is sent only in the authorization header, and partial responses are never labelled complete.
+Notebook 04 uses `openelectricity_pipeline` to validate a bounded May 2026 request, fetch facility codes in batches of at most 29, require every batch to succeed, and build a fixed-schema, deterministically ordered 13-column frame at `(timestamp, facility_code)` grain. The API key is sent only in the authorization header, and partial responses are never labelled complete.
 
 Historical retrieval and MQTT publishing are disabled during normal Notebook execution. `mqtt_publisher` sends exactly three records in smoke mode; continuous replay additionally requires positive message and round limits. The public broker uses plaintext port 1883 and QoS 0, so a completed client send is not proof of broker or subscriber delivery.
 
 ### Interactive Dashboard
 
-Notebook 05 uses `dashboard` to validate incoming payloads, retain the latest record per facility, and render clustered markers with Power/Emissions switching, region and fuel filters, regional market price and demand, status summaries, and escaped popups. PostgreSQL contributes station-name membership only; it does not overwrite MQTT values.
+Notebook 05 uses `dashboard` to validate incoming payloads, retain the latest record per facility, and render clustered markers with Power/Emissions switching, region and fuel filters, regional market price and demand, status summaries, and popup text escaped before HTML rendering. PostgreSQL contributes station-name membership only; it does not overwrite MQTT values.
 
 The subscriber remains disabled unless explicitly enabled. A render throttle reduces redraws, a deferred refresh makes finite bursts visible, and the interface provides **Stop Subscription** to release MQTT and database resources.
 
@@ -106,7 +106,7 @@ The subscriber remains disabled unless explicitly enabled. A render throttle red
 
 ### Batch and Spatial Outputs
 
-The dated full-system snapshot reproduced both ABS cleaned shapes: Table 1 at 29,090 × 127 and Table 2 at 5,470 × 115. The state chart below preserves the implemented label-selection behaviour, including overlapping Australian Capital Territory geography levels, rather than presenting a corrected eight-row result.
+In the dated full-system validation run, the two cleaned ABS outputs had these shapes: Table 1 at 29,090 × 127 and Table 2 at 5,470 × 115. The state chart below preserves the implemented label-selection behaviour, including overlapping Australian Capital Territory geography levels, rather than presenting a corrected eight-row result.
 
 ![Verified ABS 2024 state chart](docs/images/abs_business_by_state_2024.png)
 
@@ -182,7 +182,7 @@ Reusable modules contain the tested logic; the Notebooks present it in execution
 
 ### Path 1 — Review Repository Evidence
 
-No setup is required. Start with the three figures and conclusions in [Outcomes and Interpretation](#outcomes-and-interpretation), then inspect the five linked Notebooks in the later paths and the dated [validation report](docs/validation_report.md). This path verifies what the repository documents; it does not claim that code has run on your computer.
+No setup is required. Start with the dashboard image at the top of this README and the two figures and conclusions in [Outcomes and Interpretation](#outcomes-and-interpretation), then inspect the five linked Notebooks in the later paths and the dated [validation report](docs/validation_report.md). This path verifies what the repository documents; it does not claim that code has run on your computer.
 
 <a id="path-2--safe-local-validation"></a>
 
@@ -238,7 +238,7 @@ Continuous replay is never implied by the retrieval switch. It additionally requ
 
 #### Bounded MQTT publisher smoke
 
-Use a unique topic for the exactly three-message publisher:
+Use a unique topic for a publisher smoke test that sends exactly three messages:
 
 ```powershell
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -287,7 +287,7 @@ Run the [public ABS stage](#public-abs-batch-stage) above as Notebook 01, then c
 | [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | Acquires, cleans, and validates the dated ABS workbook. Network download occurs only when the workbook is not cached. | Cleaned ABS tables and executed Notebook; success reaches the shape/quality checks. |
 | [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | Loads the two local snapshots, validates their shapes, and prepares facility outputs without re-geocoding. | Validated facility frames and executed Notebook; success reaches its data-contract summary. |
 
-**Purpose:** complete the dated batch inputs in their real dependency order. **Runs:** Notebook 02 after the linked Notebook 01 step. **Cost or side effect:** reads the two unpublished local snapshots and writes an executed Notebook; no geocoding or database replacement. **Output:** all facility inputs required by Notebook 03. **Success check:** both the earlier Notebook 01 command and this Notebook 02 command exit 0. **Supports:** the batch portion of the strict baseline, subject to the source-version boundary stated above.
+**Purpose:** complete the dated batch inputs in their actual dependency order. **Runs:** Notebook 02 after the linked Notebook 01 step. **Cost or side effect:** reads the two unpublished local snapshots and writes an executed Notebook; no geocoding or database replacement. **Output:** all facility inputs required by Notebook 03. **Success check:** both the earlier Notebook 01 command and this Notebook 02 command exit 0. **Supports:** the batch portion of the strict baseline, subject to the source-version boundary stated above.
 
 Verify `.env` still names `australian_energy_portfolio`, then explicitly allow only the seven project-table replacements for Notebook 03:
 
@@ -300,7 +300,7 @@ try {
 }
 ```
 
-**Purpose:** rebuild the spatial analytical warehouse. **Runs:** [`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb), integrating the previous outputs, replacing only seven allowlisted tables in `energy_core`, adding geometry, and refreshing the facility metadata view. The Notebook owns the exact dependency lifecycle: it verifies the dedicated database, removes only `energy_core.facility_metadata_mv` when that existing view blocks replacement, and attempts to restore the prior view if rebuilding fails. **Cost or side effect:** controlled writes to the dedicated project schema; `finally` removes the temporary opt-in. **Output:** seven analytical tables, geometry, metadata view, and the executed Notebook. **Success check:** the Notebook reports the expected table summaries and complete geometry coverage. **Supports:** the dated batch/spatial results shown above; it does not prove that freshly reacquired public sources are identical to the historical snapshots.
+**Purpose:** rebuild the spatial analytical warehouse. **Runs:** [`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb), integrating the previous outputs, replacing only seven allowlisted tables in `energy_core`, adding geometry, and refreshing the facility metadata view. The Notebook handles the view dependency in a controlled sequence: it verifies the dedicated database, removes only `energy_core.facility_metadata_mv` when that existing view blocks replacement, and attempts to restore the prior view if rebuilding fails. **Cost or side effect:** controlled writes to the dedicated project schema; `finally` removes the temporary opt-in. **Output:** seven analytical tables, geometry, metadata view, and the executed Notebook. **Success check:** the Notebook reports the expected table summaries and complete geometry coverage. **Supports:** the dated batch/spatial results shown above; it does not prove that freshly reacquired public sources are identical to the historical snapshots.
 
 #### Dashboard after warehouse readiness
 
@@ -336,7 +336,7 @@ try {
 }
 ```
 
-**Purpose:** feed the ready dashboard with a deterministic small sample. **Runs:** the bounded Notebook 04 publisher against the exact topic copied from window 1; its base remains `australian-energy/facility`, so the override stays inside the required `/smoke/` namespace. **Cost or side effect:** three public-broker messages and one local executed Notebook; `finally` clears the publisher switches, base `MQTT_TOPIC`, and copied shell variable. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the recorded dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
+**Purpose:** feed the ready dashboard with three fixed test messages. **Runs:** the bounded Notebook 04 publisher against the exact topic copied from window 1; its base remains `australian-energy/facility`, so the override stays inside the required `/smoke/` namespace. **Cost or side effect:** three public-broker messages and one local executed Notebook; `finally` clears the publisher switches, base `MQTT_TOPIC`, and copied shell variable. **Output:** three received records and three active map markers. **Success check:** inspect message count, unique facilities, markers, Power/Emissions switching, region and fuel filters, market values, and popup content. **Supports:** the interactive behavior shown in the recorded dashboard image, conditional on the verified metadata view. Select **Stop Subscription** before closing Notebook 05 to release MQTT and database resources.
 
 #### Complete database-backed verification
 
@@ -463,7 +463,7 @@ The repository publishes no complete raw datasets, locally retained processed sn
 
 ### 端到端架构
 
-平台包含批处理与空间路径、流处理路径，两条路径最终在交互地图汇合：PostgreSQL 提供只读的电站名称成员集合，MQTT 提供最新的公开能源观测。
+平台包含批处理与空间路径、流处理路径，两条路径最终在交互地图汇合：PostgreSQL 提供已知电站名称的只读集合，用于判断消息中的电站是否存在；MQTT 提供最新的公开能源观测。
 
 ```mermaid
 flowchart LR
@@ -498,21 +498,21 @@ Notebook 03 通过 `integration` 合并两项批处理结果，再由 `database`
 
 ### 流式消息与 MQTT 控制
 
-Notebook 04 通过 `openelectricity_pipeline` 验证有限的 2026 年 5 月请求窗口，将设施代码按每批最多 29 个拆分，要求所有批次成功，并按 `(timestamp, facility_code)` 粒度物化确定性的 13 字段数据集。API Key 只通过授权请求头传递，部分响应不会被标记为完整结果。
+Notebook 04 通过 `openelectricity_pipeline` 验证有限的 2026 年 5 月请求窗口，将设施代码按每批最多 29 个拆分，要求所有批次成功，并按 `(timestamp, facility_code)` 粒度生成结构固定、排序确定的 13 字段数据集。API Key 只通过授权请求头传递，部分响应不会被标记为完整结果。
 
 正常执行 Notebook 时，历史获取和 MQTT 发布均保持关闭。`mqtt_publisher` 在冒烟模式下固定发送三条记录；连续重放还必须同时设置正数的消息数量和重放轮数上限。公共 Broker 使用明文 1883 端口和 QoS 0，因此客户端完成发送不等于 Broker 或订阅端已经收到。
 
 ### 交互地图
 
-Notebook 05 通过 `dashboard` 验证传入消息，为每个设施保留最新记录，并绘制聚合标记，同时提供 Power/Emissions 指标切换、地区与燃料筛选、区域市场价格和需求、状态摘要及经过转义的弹窗。PostgreSQL 只提供电站名称是否存在的判断，不会覆盖 MQTT 消息中的数值。
+Notebook 05 通过 `dashboard` 验证传入消息，为每个设施保留最新记录，并绘制聚合标记，同时提供 Power/Emissions 指标切换、地区与燃料筛选、区域市场价格和需求、状态摘要，并在生成 HTML 前对弹窗文本进行转义。PostgreSQL 只提供电站名称是否存在的判断，不会覆盖 MQTT 消息中的数值。
 
-订阅端默认关闭，只有显式启用后才会运行。重绘节流用于减少频繁刷新，延迟的最终刷新保证有限消息可以显示在地图上；界面中的 **Stop Subscription** 用于释放 MQTT 和数据库资源。
+订阅端默认关闭，只有显式启用后才会运行。限制重绘频率可以减少不必要的刷新，延迟的最终刷新保证有限消息可以显示在地图上；界面中的 **Stop Subscription** 用于释放 MQTT 和数据库资源。
 
 ## 成果与解释
 
 ### 批处理与空间结果
 
-带日期的完整系统快照复现了两张 ABS 清洗表的形状：表 1 为 29,090 × 127，表 2 为 5,470 × 115。下图保留实际实现中的标签选择行为，包括澳大利亚首都领地不同地理层级产生的重叠，而不会把它描述为经过修正的八行分析。
+在带日期的全流程验证中，两张清洗后的 ABS 表分别为：表 1 为 29,090 × 127，表 2 为 5,470 × 115。下图保留实际实现中的标签选择行为，包括澳大利亚首都领地不同地理层级产生的重叠，而不会把它描述为经过修正的八行分析。
 
 ![已验证的 ABS 2024 州级图表](docs/images/abs_business_by_state_2024.png)
 
@@ -588,7 +588,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 ### 路径 1：查看仓库证据
 
-无需安装环境。先阅读[成果与解释](#成果与解释)中的三张图片和结论，再查看后续路径中链接的五个 Notebook，以及带日期的[验证报告](docs/validation_report.md)。这条路径只能核对仓库已经记录了什么，不能表示代码已在你的电脑上运行。
+无需安装环境。先查看 README 顶部的交互地图，再阅读[成果与解释](#成果与解释)中的两张图和结论；然后查看后续路径中链接的五个 Notebook，以及带日期的[验证报告](docs/validation_report.md)。这条路径只能核对仓库已经记录了什么，不能表示代码已在你的电脑上运行。
 
 <a id="路径-2安全本地验证"></a>
 
@@ -644,7 +644,7 @@ try {
 
 #### 有限 MQTT 发布端冒烟
 
-用唯一 topic 运行固定三条消息的发布端：
+使用唯一 topic 运行一次只发送三条消息的 MQTT 发布冒烟测试：
 
 ```powershell
 $runId = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -693,7 +693,7 @@ data/processed/batch/PS_FINAL.csv
 | [`01_abs_business_data.ipynb`](notebooks/batch/01_abs_business_data.ipynb) | 获取、清洗并验证带日期的 ABS 工作簿；本地没有缓存时才会联网下载。 | 清洗后的 ABS 表和执行后 Notebook；成功时通过形状与质量检查。 |
 | [`02_emissions_and_power_stations.ipynb`](notebooks/batch/02_emissions_and_power_stations.ipynb) | 加载两份本地快照，验证形状并准备设施结果，不重新地理编码。 | 通过契约检查的设施数据和执行后 Notebook。 |
 
-**用途：**按真实顺序完成带日期的批处理输入。**实际执行：**在已链接的 Notebook 01 步骤之后运行 Notebook 02。**成本或副作用：**读取两份未公开的本地快照并写出执行后 Notebook；不重新地理编码，也不替换数据库表。**输出：**Notebook 03 所需的完整设施输入。**成功检查：**先前的 Notebook 01 和本次 Notebook 02 命令退出码均为 0。**支持的结论：**在上述源版本边界内重建严格基线的批处理部分。
+**用途：**按实际依赖顺序完成带日期的批处理输入。**实际执行：**在已链接的 Notebook 01 步骤之后运行 Notebook 02。**成本或副作用：**读取两份未公开的本地快照并写出执行后 Notebook；不重新地理编码，也不替换数据库表。**输出：**Notebook 03 所需的完整设施输入。**成功检查：**先前的 Notebook 01 和本次 Notebook 02 命令退出码均为 0。**支持的结论：**在上述源版本边界内重建严格基线的批处理部分。
 
 再次确认 `.env` 中的数据库名为 `australian_energy_portfolio`，再仅对 Notebook 03 临时允许七张项目表的替换：
 
@@ -706,7 +706,7 @@ try {
 }
 ```
 
-**用途：**重建空间分析仓库。**实际执行：**[`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb)整合前序输出，只替换 `energy_core` 中七张白名单表，添加几何对象并刷新设施元数据视图。Notebook 自己管理精确的依赖生命周期：先核验专用数据库，只在已有视图妨碍替换时移除 `energy_core.facility_metadata_mv`，重建失败时尝试恢复原有视图。**成本或副作用：**对专用项目 schema 进行受控写入；`finally` 会清理临时开关。**输出：**七张分析表、几何对象、元数据视图和执行后 Notebook。**成功检查：**Notebook 输出预期表摘要，并通过完整几何覆盖检查。**支持的结论：**重建上文带日期的批处理与空间结果；它不能证明重新获取的公开来源与历史快照相同。
+**用途：**重建空间分析仓库。**实际执行：**[`03_spatial_energy_warehouse.ipynb`](notebooks/batch/03_spatial_energy_warehouse.ipynb)整合前序输出，只替换 `energy_core` 中七张白名单表，添加几何对象并刷新设施元数据视图。Notebook 会按受控顺序处理视图依赖：先核验专用数据库，只在已有视图妨碍替换时移除 `energy_core.facility_metadata_mv`，重建失败时尝试恢复原有视图。**成本或副作用：**对专用项目 schema 进行受控写入；`finally` 会清理临时开关。**输出：**七张分析表、几何对象、元数据视图和执行后 Notebook。**成功检查：**Notebook 输出预期表摘要，并通过完整几何覆盖检查。**支持的结论：**重建上文带日期的批处理与空间结果；它不能证明重新获取的公开来源与历史快照相同。
 
 #### 仓库就绪后的交互地图
 
@@ -742,7 +742,7 @@ try {
 }
 ```
 
-**用途：**用确定且很小的样本驱动已就绪的地图。**实际执行：**Notebook 04 的有限发布端向从窗口 1 复制的同一 topic 发布；其 base topic 仍为 `australian-energy/facility`，因此 override 保持在要求的 `/smoke/` 命名空间内。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook；`finally` 会清除发布开关、base `MQTT_TOPIC` 与复制 topic 所用的 shell 变量。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**在元数据视图前置条件下，验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
+**用途：**用三条固定测试消息驱动已就绪的地图。**实际执行：**Notebook 04 的有限发布端向从窗口 1 复制的同一 topic 发布；其 base topic 仍为 `australian-energy/facility`，因此 override 保持在要求的 `/smoke/` 命名空间内。**成本或副作用：**三条公共 broker 消息和一个本地执行后 Notebook；`finally` 会清除发布开关、base `MQTT_TOPIC` 与复制 topic 所用的 shell 变量。**输出：**三条接收记录与三个活动地图标记。**成功检查：**检查消息数量、唯一设施、地图标记、Power/Emissions 切换、地区和燃料筛选、市场数值和弹窗。**支持的结论：**在元数据视图前置条件下，验证公开图片中展示的交互行为。关闭 Notebook 05 前必须点击 **Stop Subscription**，释放 MQTT 和数据库资源。
 
 #### 需要数据库的完整验证
 
